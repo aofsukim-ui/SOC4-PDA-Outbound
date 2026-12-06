@@ -16,7 +16,26 @@ async function init(){
  const {data:{session}}=await db.auth.getSession();if(session)showApp(session.user);
 }
 function showLogin(){$("loginView").classList.remove("hidden");$("appView").classList.add("hidden")}
-async function showApp(user){$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("userEmail").textContent=user.email||"";await loadAll()}
+let clockTimer = null;
+
+function startClock() {
+  const updateClock = () => {
+    const el = $("currentDateTime");
+    if (!el) return;
+
+    el.textContent = new Intl.DateTimeFormat("th-TH", {
+      timeZone: "Asia/Bangkok",
+      dateStyle: "medium",
+      timeStyle: "medium",
+      hour12: false
+    }).format(new Date());
+  };
+
+  updateClock();
+  clearInterval(clockTimer);
+  clockTimer = setInterval(updateClock, 1000);
+}
+async function showApp(user){startClock();$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("userEmail").textContent=user.email||"";await loadAll()}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();const {error}=await db.auth.signInWithPassword({email:val("email"),password:val("password")});$("loginMessage").textContent=error?error.message:"กำลังเข้าสู่ระบบ..."});
 $("logoutBtn").onclick=()=>db.auth.signOut();
 $("soundBtn").onclick=()=>{soundOn=!soundOn;$("soundBtn").textContent=soundOn?"🔔":"🔕";toast(soundOn?"เปิดเสียงแล้ว":"ปิดเสียงแล้ว")};
