@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SOC4 PDA Outbound</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body>
+  <div id="loginView" class="login-wrap">
+    <form id="loginForm" class="login-card">
+      <div class="brand-mark">S4</div><h1>SOC4 PDA Outbound</h1>
+      <p>ระบบจัดการเบิก-คืนเครื่อง PDA</p>
+      <label>อีเมล<input id="email" type="email" required placeholder="name@example.com"></label>
+      <label>รหัสผ่าน<input id="password" type="password" required placeholder="รหัสผ่าน"></label>
+      <button class="primary wide">เข้าสู่ระบบ</button>
+      <small id="loginMessage">ต้องสร้างผู้ใช้ใน Supabase ก่อนใช้งาน</small>
+    </form>
+  </div>
+
+  <div id="appView" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">S4</div><div><b>SOC4 PDA</b><small>OUTBOUND MANAGEMENT</small></div></div>
+      <nav>
+        <button class="nav active" data-page="work">เบิก / คืน PDA</button>
+        <button class="nav" data-page="inventory">ทะเบียน PDA</button>
+        <button class="nav" data-page="staff">ข้อมูลพนักงาน</button>
+        <button class="nav" data-page="history">ประวัติรายการ</button>
+      </nav>
+      <div class="side-bottom"><span id="userEmail"></span><button id="logoutBtn" class="outline wide">ออกจากระบบ</button></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar"><div><small>ระบบจัดการอุปกรณ์</small><h2 id="pageTitle">เบิก / คืน PDA</h2></div>
+        <div class="top-actions"><span class="online-dot">● ออนไลน์</span><button id="soundBtn" class="icon-btn" title="เปิด/ปิดเสียง">🔔</button></div>
+      </header>
+
+      <section id="page-work" class="page">
+        <div class="dept-row"><label>แผนก / ตู้<select id="deptSelect"></select></label><span class="hint">เลือกตู้ให้ตรงกับจุดปฏิบัติงาน</span></div>
+        <div class="stats">
+          <div class="stat"><small>PDA ทั้งหมด</small><b id="totalCount">0</b></div>
+          <div class="stat green"><small>พร้อมใช้งาน</small><b id="availableCount">0</b></div>
+          <div class="stat orange"><small>กำลังใช้งาน</small><b id="outCount">0</b></div>
+          <div class="stat red"><small>ซ่อมบำรุง</small><b id="repairCount">0</b></div>
+        </div>
+        <div class="work-grid">
+          <div class="panel">
+            <div class="panel-head"><h3>ทำรายการเบิก / คืน</h3><span class="tag">SCAN MODE</span></div>
+            <div class="mode-switch"><button id="checkoutMode" class="mode selected">เบิกออก</button><button id="checkinMode" class="mode">คืนเข้าตู้</button></div>
+            <label>Staff ID <input id="staffId" autocomplete="off" placeholder="สแกนรหัสพนักงาน"></label>
+            <label>PDA ID <div class="input-action"><input id="pdaId" autocomplete="off" placeholder="สแกนบาร์โค้ด PDA"><button id="addPdaBtn" class="primary">เพิ่ม</button></div></label>
+            <div class="scan-actions"><button id="cameraBtn" class="outline">▣ เปิดกล้องสแกน</button><button id="clearQueueBtn" class="outline">ล้างรายการ</button></div>
+            <div id="reader" class="reader hidden"></div>
+            <div class="queue-head"><b>รายการรอดำเนินการ</b><span id="queueCount">0 เครื่อง</span></div>
+            <div id="queueList" class="queue-list empty">ยังไม่มีรายการ</div>
+            <button id="submitTxnBtn" class="primary wide">ยืนยันเบิกออก</button>
+            <p class="micro">ระบบจะตรวจสอบสถานะเครื่องและแผนกก่อนบันทึกทุกครั้ง</p>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>สถานะ PDA ในตู้</h3><input id="inventorySearch" class="search" placeholder="ค้นหา PDA..."></div>
+            <div class="legend"><span class="available-dot">● อยู่ในตู้</span><span class="out-dot">● ถูกเบิก</span><span class="repair-dot">● ซ่อม</span></div>
+            <div id="statusGrid" class="status-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-inventory" class="page hidden">
+        <div class="toolbar"><input id="pdaSearch" class="search" placeholder="ค้นหารหัส PDA"><button id="newPdaBtn" class="primary">+ เพิ่ม PDA</button></div>
+        <div class="panel table-wrap"><table><thead><tr><th>PDA ID</th><th>แผนก</th><th>สถานะ</th><th>ผู้ถือครอง</th><th>จัดการ</th></tr></thead><tbody id="pdaTable"></tbody></table></div>
+      </section>
+
+      <section id="page-staff" class="page hidden">
+        <div class="toolbar"><input id="staffSearch" class="search" placeholder="ค้นหา Staff ID / ชื่อ"><button id="newStaffBtn" class="primary">+ เพิ่มพนักงาน</button></div>
+        <div class="panel table-wrap"><table><thead><tr><th>Staff ID</th><th>ชื่อพนักงาน</th><th>แผนก</th><th>จัดการ</th></tr></thead><tbody id="staffTable"></tbody></table></div>
+      </section>
+
+      <section id="page-history" class="page hidden">
+        <div class="toolbar"><input id="historySearch" class="search" placeholder="ค้นหา PDA / Staff ID"><button id="exportBtn" class="outline">ดาวน์โหลด CSV / Excel</button></div>
+        <div class="panel table-wrap"><table><thead><tr><th>วันเวลา</th><th>รายการ</th><th>PDA ID</th><th>Staff ID</th><th>แผนก</th><th>ผู้บันทึก</th></tr></thead><tbody id="historyTable"></tbody></table></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="editDialog"><form method="dialog" id="editForm"><div class="dialog-head"><h3 id="dialogTitle">เพิ่มข้อมูล</h3><button class="icon-btn" value="cancel">✕</button></div><div id="dialogFields"></div><div class="dialog-actions"><button class="outline" value="cancel">ยกเลิก</button><button id="saveDialogBtn" class="primary" value="default">บันทึก</button></div></form></dialog>
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+</body></html>
