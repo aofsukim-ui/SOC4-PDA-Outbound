@@ -1,6 +1,6 @@
 // ตั้งค่า Supabase URL และ anon key ก่อนใช้งาน ดู README.md
-const SUPABASE_URL = "ใส่_SUPABASE_PROJECT_URL";
-const SUPABASE_ANON_KEY = "ใส่_SUPABASE_ANON_KEY";
+const SUPABASE_URL = "https://kftmttuddfsdzrqqqjhc.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_l2aHjebrm4GU-eIAF9eLUg_1eoWcHFF";
 const configured = !SUPABASE_URL.includes("ใส่_") && !SUPABASE_ANON_KEY.includes("ใส่_");
 const $ = id => document.getElementById(id);
 let db=null, mode="checkout", queue=[], pdas=[], staff=[], depts=[], history=[], soundOn=true, scanner=null, editContext=null;
