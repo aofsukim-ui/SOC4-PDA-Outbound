@@ -51,7 +51,30 @@ async function loadAll(){
 function renderAll(){renderDepartments();renderStats();renderStatus();renderPdaTable();renderStaffTable();renderHistory()}
 function renderDepartments(){const s=$("deptSelect"),old=s.value;s.innerHTML=depts.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");const requested=new URLSearchParams(location.search).get("dept");const target=depts.find(d=>d.name.toLowerCase()===(requested||"").toLowerCase());if(target)s.value=target.id;else if(old)s.value=old}
 function selectedDept(){return $("deptSelect").value}
-function renderStats(){const list=pdas.filter(p=>p.department_id===selectedDept());$("totalCount").textContent=list.length;$("availableCount").textContent=list.filter(p=>p.status==="available").length;$("outCount").textContent=list.filter(p=>p.status==="checked_out").length;$("repairCount").textContent=list.filter(p=>p.status==="repair").length}
+
+function renderStats() {
+  const list = pdas.filter(p => p.department_id === selectedDept());
+
+  const available = list.filter(p => p.status === "available").length;
+  const checkedOut = list.filter(p => p.status === "checked_out").length;
+  const repair = list.filter(p => p.status === "repair").length;
+
+  $("totalCount").textContent = list.length;
+  $("availableCount").textContent = available;
+  $("outCount").textContent = checkedOut;
+  $("repairCount").textContent = repair;
+
+  const summary = $("statusSummary");
+  if (summary) {
+    summary.innerHTML = `
+      <span>📦 ทั้งหมด ${list.length} เครื่อง</span>
+      <span>🟢 ว่าง ${available} เครื่อง</span>
+      <span>🔴 เบิกไป ${checkedOut} เครื่อง</span>
+      <span>🟠 ซ่อม ${repair} เครื่อง</span>
+    `;
+  }
+}
+
 function renderStatus(){const q=val("inventorySearch").toLowerCase();const list=pdas.filter(p=>p.department_id===selectedDept()&&p.pda_id.toLowerCase().includes(q));$("statusGrid").innerHTML=list.map(p=>`<div class="status-pill ${p.status==="checked_out"?"out":p.status==="repair"?"repair":""}" title="${esc(p.current_staff_id||"")}">${esc(p.pda_id)}</div>`).join("")||'<p class="hint">ไม่พบข้อมูล PDA ในแผนกนี้</p>'}
 function statusText(s){return s==="available"?"อยู่ในตู้":s==="checked_out"?"ถูกเบิก":"ซ่อมบำรุง"}
 function renderPdaTable(){const q=val("pdaSearch").toLowerCase();$("pdaTable").innerHTML=pdas.filter(p=>p.pda_id.toLowerCase().includes(q)).map(p=>{const d=depts.find(x=>x.id===p.department_id);return `<tr><td><b>${esc(p.pda_id)}</b></td><td>${esc(d?.name||"-")}</td><td><span class="status-label ${p.status==="available"?"available":p.status==="checked_out"?"out":"repair"}">${statusText(p.status)}</span></td><td>${esc(p.current_staff_id||"-")}</td><td><div class="table-actions"><button class="outline small-btn" onclick="editPda('${p.id}')">แก้ไข</button><button class="outline small-btn danger" onclick="deletePda('${p.id}')">ลบ</button></div></td></tr>`}).join("")}
