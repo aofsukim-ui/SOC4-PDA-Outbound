@@ -348,10 +348,15 @@ if (statusHeading) {
       ? "ถูกเบิก"
       : p.status === "repair" ? "ซ่อมบำรุง" : "ว่างในตู้";
 
-    const lastCheckout = history.find(h =>
-      h.pda_id === p.pda_id &&
-      h.action === "checkout"
-    );
+    const lastCheckout = history
+  .filter(h =>
+    h.pda_id === p.pda_id &&
+    h.department_id === p.department_id &&
+    h.action === "checkout"
+  )
+  .sort((a, b) =>
+    new Date(b.created_at) - new Date(a.created_at)
+  )[0];
 
     const checkoutDate = lastCheckout
       ? new Date(lastCheckout.created_at)
