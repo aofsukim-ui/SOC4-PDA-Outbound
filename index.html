@@ -8,15 +8,15 @@
   <script src="https://unpkg.com/html5-qrcode"></script>
 
 <style id="pda-registry-column-alignment">
-#page-pdas table { width:100%; table-layout:fixed; }
-#page-pdas th:nth-child(1), #page-pdas td:nth-child(1) { width:12%; }
-#page-pdas th:nth-child(2), #page-pdas td:nth-child(2) { width:17%; }
-#page-pdas th:nth-child(3), #page-pdas td:nth-child(3) { width:16%; }
-#page-pdas th:nth-child(4), #page-pdas td:nth-child(4) { width:10%; }
-#page-pdas th:nth-child(5), #page-pdas td:nth-child(5) { width:13%; }
-#page-pdas th:nth-child(6), #page-pdas td:nth-child(6) { width:14%; }
-#page-pdas th:nth-child(7), #page-pdas td:nth-child(7) { width:18%; }
-#page-pdas th, #page-pdas td { vertical-align:middle; }
+#page-inventory table { width:100%; table-layout:fixed; }
+#page-inventory th:nth-child(1), #page-inventory td:nth-child(1) { width:12%; }
+#page-inventory th:nth-child(2), #page-inventory td:nth-child(2) { width:17%; }
+#page-inventory th:nth-child(3), #page-inventory td:nth-child(3) { width:16%; }
+#page-inventory th:nth-child(4), #page-inventory td:nth-child(4) { width:10%; }
+#page-inventory th:nth-child(5), #page-inventory td:nth-child(5) { width:13%; }
+#page-inventory th:nth-child(6), #page-inventory td:nth-child(6) { width:14%; }
+#page-inventory th:nth-child(7), #page-inventory td:nth-child(7) { width:18%; }
+#page-inventory th, #page-inventory td { vertical-align:middle; }
 </style>
 
 </head>
@@ -76,7 +76,7 @@
             <p class="micro">ระบบจะตรวจสอบสถานะเครื่องและแผนกก่อนบันทึกทุกครั้ง</p>
           </div>
           <div class="panel">
-            <div class="panel-head"><h3>สถานะ PDA ในตู้</h3><input id="inventorySearch" class="search" placeholder="ค้นหา PDA..."></div>
+            <div class="panel-head"><h3 id="statusHeading">สถานะ PDA ในตู้</h3><input id="inventorySearch" class="search" placeholder="ค้นหา PDA..."></div>
            
 
 <div class="legend">
@@ -101,7 +101,25 @@
         </div>
         <div class="panel table-wrap">
           <div class="panel-head"><h3>สรุปจำนวน PDA แยกตามแผนก</h3></div>
-          <table><thead><tr><th>PDA ชื่อ</th><th>SN (Serial Number)</th><th>เจ้าของเครื่อง</th><th>แผนก</th><th>สถานะ</th><th>ผู้ถือครอง</th><th>จัดการ</th></tr></thead><tbody id="pdaTable"></tbody></table></div>
+          <table><thead><tr><th>แผนก</th><th>PDA ทั้งหมด</th><th>ว่าง / คืนแล้ว</th><th>ถูกเบิก</th><th>ซ่อม</th></tr></thead><tbody id="overallDeptPdaTable"></tbody></table>
+        </div>
+        <div class="panel table-wrap">
+          <div class="panel-head"><h3>สรุปจำนวนพนักงานแยกตาม Sub</h3></div>
+          <table><thead><tr><th>Sub</th><th>จำนวนพนักงาน</th></tr></thead><tbody id="overallSubStaffTable"></tbody></table>
+        </div>
+      </section>
+
+      <section id="page-inventory" class="page hidden">
+        <div class="toolbar">
+          <input id="pdaSearch" class="search" placeholder="ค้นหา PDA ชื่อ / SN / เจ้าของเครื่อง">
+          <button id="newPdaBtn" class="primary">+ เพิ่ม PDA</button>
+        </div>
+        <div class="panel table-wrap">
+          <table>
+            <thead><tr><th>PDA ชื่อ</th><th>SN (Serial Number)</th><th>เจ้าของเครื่อง</th><th>แผนก</th><th>สถานะ</th><th>ผู้ถือครอง</th><th>จัดการ</th></tr></thead>
+            <tbody id="pdaTable"></tbody>
+          </table>
+        </div>
       </section>
 
       <section id="page-staff" class="page hidden">
