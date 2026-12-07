@@ -1,4 +1,7 @@
 
+// SOC4 PDA Outbound - app.js
+// รองรับ Sub Dropdown 10 รายการ
+
 // ตั้งค่า Supabase
 const SUPABASE_URL = "https://kftmttuddfsdzrqqqjhc.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_l2aHjebrm4GU-eIAF9eLUg_1eoWcHFF";
@@ -18,6 +21,12 @@ let soundOn = true;
 let scanner = null;
 let editContext = null;
 let clockTimer = null;
+
+// รายการ Sub
+const SUB_OPTIONS = [
+  "YSL", "R89", "WASA", "RG", "PPO",
+  "WAS", "DSR", "SPT", "CYD", "SPR"
+];
 
 // แจ้งเตือน
 function toast(msg) {
@@ -131,7 +140,6 @@ function startClock() {
   updateClock();
 
   clearInterval(clockTimer);
-
   clockTimer = setInterval(updateClock, 1000);
 }
 
@@ -187,8 +195,6 @@ $("soundBtn").onclick = () => {
 // โหลดข้อมูลจาก Supabase
 async function loadAll() {
   try {
-    console.log("กำลังโหลดข้อมูลจาก Supabase...");
-
     const tables = [
       "departments",
       "staff",
@@ -204,12 +210,6 @@ async function loadAll() {
 
     for (let i = 0; i < results.length; i++) {
       if (results[i].error) {
-        console.error(
-          "โหลดตารางไม่สำเร็จ:",
-          tables[i],
-          results[i].error
-        );
-
         throw new Error(
           tables[i] + ": " + results[i].error.message
         );
@@ -219,18 +219,10 @@ async function loadAll() {
     [depts, staff, pdas, history] =
       results.map(r => r.data || []);
 
-    console.log("ผลการดึงข้อมูลจาก Supabase:", {
-      departments: depts.length,
-      staff: staff.length,
-      pdas: pdas.length,
-      transactions: history.length
-    });
-
     renderAll();
 
   } catch (e) {
     console.error("LOAD ALL ERROR:", e);
-
     toast("โหลดข้อมูลไม่สำเร็จ: " + e.message);
   }
 }
@@ -254,7 +246,8 @@ function renderDepartments() {
     `<option value="${esc(d.id)}">${esc(d.name)}</option>`
   ).join("");
 
-  const requested = new URLSearchParams(location.search).get("dept");
+  const requested =
+    new URLSearchParams(location.search).get("dept");
 
   const target = depts.find(d =>
     d.name.toLowerCase() === (requested || "").toLowerCase()
@@ -277,22 +270,16 @@ function renderStats() {
     p => p.department_id === selectedDept()
   );
 
-  const available = list.filter(
-    p => p.status === "available"
-  ).length;
-
-  const checkedOut = list.filter(
-    p => p.status === "checked_out"
-  ).length;
-
-  const repair = list.filter(
-    p => p.status === "repair"
-  ).length;
-
   $("totalCount").textContent = list.length;
-  $("availableCount").textContent = available;
-  $("outCount").textContent = checkedOut;
-  $("repairCount").textContent = repair;
+
+  $("availableCount").textContent =
+    list.filter(p => p.status === "available").length;
+
+  $("outCount").textContent =
+    list.filter(p => p.status === "checked_out").length;
+
+  $("repairCount").textContent =
+    list.filter(p => p.status === "repair").length;
 }
 
 // แสดงสถานะ PDA
@@ -325,12 +312,12 @@ function renderStatus() {
     p => p.status === "repair"
   ).length;
 
-const statusHeading = $("statusHeading");
+  const statusHeading = $("statusHeading");
 
-if (statusHeading) {
-  statusHeading.textContent =
-    `สถานะ PDA ในตู้นี้ (${dept?.name || "-"})`;
-}
+  if (statusHeading) {
+    statusHeading.textContent =
+      `สถานะ PDA ในตู้นี้ (${dept?.name || "-"})`;
+  }
 
   $("statusSummary").innerHTML = `
     <span>📦 ทั้งหมด ${all.length} เครื่อง</span>
@@ -349,14 +336,14 @@ if (statusHeading) {
       : p.status === "repair" ? "ซ่อมบำรุง" : "ว่างในตู้";
 
     const lastCheckout = history
-  .filter(h =>
-    h.pda_id === p.pda_id &&
-    h.department_id === p.department_id &&
-    h.action === "checkout"
-  )
-  .sort((a, b) =>
-    new Date(b.created_at) - new Date(a.created_at)
-  )[0];
+      .filter(h =>
+        h.pda_id === p.pda_id &&
+        h.department_id === p.department_id &&
+        h.action === "checkout"
+      )
+      .sort((a, b) =>
+        new Date(b.created_at) - new Date(a.created_at)
+      )[0];
 
     const checkoutDate = lastCheckout
       ? new Date(lastCheckout.created_at)
@@ -376,22 +363,18 @@ if (statusHeading) {
     return `
       <div class="status-card ${cls}">
         <div class="status-card-main">
-
           <div class="status-name">
             <span class="status-dot">●</span>
             <b>${esc(p.pda_id)}</b>
           </div>
 
           <small>SN: ${esc(p.serial_number || "-")} (PDA)</small>
-
           <small>วันที่เบิกล่าสุด: ${dateText}</small>
-
           <small>เวลาเบิกล่าสุด: ${timeText}</small>
 
           ${p.current_staff_id
             ? `<small>ผู้ถือครอง: ${esc(p.current_staff_id)}</small>`
             : ""}
-
         </div>
 
         <span class="status-badge">${label}</span>
@@ -458,19 +441,24 @@ function renderPdaTable() {
 }
 
 // ตารางพนักงาน
+// เพิ่ม Sub และค้นหา Staff ID / ชื่อ / Sub
 function renderStaffTable() {
   const q = val("staffSearch").toLowerCase();
 
   $("staffTable").innerHTML = staff
     .filter(s =>
-      (s.staff_id + " " + s.full_name)
-        .toLowerCase()
-        .includes(q)
+      (
+        (s.staff_id || "") + " " +
+        (s.full_name || "") + " " +
+        (s.sub || "")
+      ).toLowerCase().includes(q)
     )
     .map(s => `
       <tr>
         <td>${esc(s.staff_id)}</td>
         <td>${esc(s.full_name)}</td>
+        <td>${esc(s.sub || "-")}</td>
+
         <td>${esc(
           depts.find(d => d.id === s.department_id)?.name || "-"
         )}</td>
@@ -731,10 +719,23 @@ function openDialog(title, fields, context) {
 
 function deptOptions(selected = "") {
   return depts.map(d =>
-    `<option value="${d.id}" ${
+    `<option value="${esc(d.id)}" ${
       d.id === selected ? "selected" : ""
     }>${esc(d.name)}</option>`
   ).join("");
+}
+
+// Dropdown Sub
+function subOptions(selected = "") {
+  return `
+    <option value="">เลือก Sub</option>
+    ${SUB_OPTIONS.map(sub => `
+      <option value="${sub}"
+        ${sub === selected ? "selected" : ""}>
+        ${sub}
+      </option>
+    `).join("")}
+  `;
 }
 
 // เพิ่ม PDA
@@ -743,20 +744,12 @@ $("newPdaBtn").onclick = () => {
     "เพิ่ม PDA",
     `
       <label>PDA ชื่อ
-  <input
-    name="pda_id"
-    required
-    placeholder="เช่น RC04"
-  >
-</label>
+        <input name="pda_id" required placeholder="เช่น RC04">
+      </label>
 
-<label>SN (Serial Number)
-  <input
-    name="serial_number"
-    required
-    placeholder="กรอก Serial Number"
-  >
-</label>
+      <label>SN (Serial Number)
+        <input name="serial_number" required placeholder="กรอก Serial Number">
+      </label>
 
       <label>แผนก
         <select name="department_id" required>
@@ -834,6 +827,12 @@ $("newStaffBtn").onclick = () => {
         <input name="full_name" required>
       </label>
 
+      <label>Sub
+        <select name="sub">
+          ${subOptions()}
+        </select>
+      </label>
+
       <label>แผนก
         <select name="department_id" required>
           ${deptOptions(selectedDept())}
@@ -861,8 +860,14 @@ window.editStaff = id => {
         <input name="full_name" required value="${esc(s.full_name)}">
       </label>
 
+      <label>Sub
+        <select name="sub">
+          ${subOptions(s.sub || "")}
+        </select>
+      </label>
+
       <label>แผนก
-        <select name="department_id">
+        <select name="department_id" required>
           ${deptOptions(s.department_id)}
         </select>
       </label>
