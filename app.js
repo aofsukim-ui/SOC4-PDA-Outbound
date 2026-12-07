@@ -480,14 +480,15 @@ function statusText(s) {
 }
 
 // ตารางทะเบียน PDA - เอาคอลัมน์ผู้ถือครองออกแล้ว
-function renderPdaTable() {
+
+function renderPdaTable(){
   const q = val("pdaSearch").toLowerCase();
 
   $("pdaTable").innerHTML = pdas
     .filter(p =>
-      (p.pda_id + " " + (p.serial_number || "") + " " + (p.owner || ""))
-        .toLowerCase()
-        .includes(q)
+      ((p.pda_id || "") + " " +
+       (p.serial_number || "") + " " +
+       (p.owner || "")).toLowerCase().includes(q)
     )
     .map(p => {
       const d = depts.find(x => x.id === p.department_id);
@@ -495,28 +496,28 @@ function renderPdaTable() {
       return `
         <tr>
           <td><b>${esc(p.pda_id)}</b></td>
-          <td>${esc(p.serial_number || "-")}</td>
+          <td class="sn-column" title="${esc(p.serial_number || "-")}">
+            ${esc(p.serial_number || "-")}
+          </td>
           <td>${esc(p.owner || "-")}</td>
           <td>${esc(d?.name || "-")}</td>
           <td>
             <span class="status-label ${
-              p.status === "available"
-                ? "available"
-                : p.status === "checked_out"
-                  ? "out"
-                  : "repair"
+              p.status === "available" ? "available" :
+              p.status === "checked_out" ? "out" : "repair"
             }">${statusText(p.status)}</span>
           </td>
           <td>
             <div class="table-actions">
-              <button class="outline small-btn" onclick="editPda('${p.id}')">แก้ไข</button>
-              <button class="outline small-btn danger" onclick="deletePda('${p.id}')">ลบ</button>
+              <button class="outline small-btn"
+                onclick="editPda('${p.id}')">แก้ไข</button>
+              <button class="outline small-btn danger"
+                onclick="deletePda('${p.id}')">ลบ</button>
             </div>
           </td>
         </tr>
       `;
-    })
-    .join("");
+    }).join("");
 }
 
 // ตารางพนักงาน
