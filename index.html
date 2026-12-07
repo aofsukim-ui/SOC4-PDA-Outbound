@@ -23,6 +23,7 @@
     <aside class="sidebar">
       <div class="brand"><div class="brand-mark">S4</div><div><b>SOC4 PDA</b><small>OUTBOUND MANAGEMENT</small></div></div>
       <nav>
+        <button class="nav" data-page="summary">สรุปรวมทั้งหมด</button>
         <button class="nav active" data-page="work">เบิก / คืน PDA</button>
         <button class="nav" data-page="inventory">ทะเบียน PDA</button>
         <button class="nav" data-page="staff">ข้อมูลพนักงาน</button>
@@ -76,6 +77,28 @@
 
           </div>
         </div>
+      </section>
+
+      <section id="page-summary" class="page hidden">
+        <div class="stats">
+          <div class="stat"><small>PDA ทั้งหมดทุกแผนก</small><b id="overallPdaTotal">0</b></div>
+          <div class="stat green"><small>พนักงานทั้งหมด (Staff ID ไม่ซ้ำ)</small><b id="overallStaffTotal">0</b></div>
+          <div class="stat orange"><small>กำลังถูกเบิก</small><b id="overallCheckedOut">0</b></div>
+          <div class="stat red"><small>กำลังซ่อม</small><b id="overallRepair">0</b></div>
+        </div>
+        <div class="panel table-wrap">
+          <div class="panel-head"><h3>สรุปจำนวน PDA แยกตามแผนก</h3></div>
+          <table><thead><tr><th>แผนก</th><th>PDA ทั้งหมด</th><th>ว่าง / คืนแล้ว</th><th>ถูกเบิก</th><th>ซ่อม</th></tr></thead>
+          <tbody id="overallDeptPdaTable"></tbody>
+          <tfoot><tr><th>รวมทั้งหมด</th><th id="sumPdaAll">0</th><th id="sumPdaAvailable">0</th><th id="sumPdaOut">0</th><th id="sumPdaRepair">0</th></tr></tfoot></table>
+        </div>
+        <div class="panel table-wrap">
+          <div class="panel-head"><h3>สรุปจำนวนพนักงานแยกตาม Sub</h3></div>
+          <table><thead><tr><th>Sub</th><th>จำนวนพนักงาน (Staff ID ไม่ซ้ำ)</th></tr></thead>
+          <tbody id="overallSubStaffTable"></tbody>
+          <tfoot><tr><th>รวมพนักงาน</th><th id="sumStaffAll">0</th></tr></tfoot></table>
+        </div>
+        <p class="micro">ข้อมูลสรุปคำนวณจากทะเบียน PDA และพนักงานในระบบ และจะอัปเดตหลังโหลดข้อมูลใหม่</p>
       </section>
 
       <section id="page-inventory" class="page hidden">
