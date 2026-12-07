@@ -76,7 +76,6 @@ $("loginForm").addEventListener("submit", async e => {
 $("soundBtn").onclick=()=>{soundOn=!soundOn;$("soundBtn").textContent=soundOn?"🔔":"🔕";toast(soundOn?"เปิดเสียงแล้ว":"ปิดเสียงแล้ว")};
 
 async function loadAll(){
-async function loadAll(){
   try {
     const results = await Promise.all(
       ["departments","staff","pdas","transactions"].map(
