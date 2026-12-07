@@ -226,7 +226,10 @@ function renderHistory(){
   `).join("");
 }
 $("deptSelect").onchange=()=>{renderStats();renderStatus();};
-$("inventorySearch").oninput=renderStatus; $("pdaSearch").oninput=renderPdaTable; $("staffSearch").oninput=renderStaffTable; $("historySearch").oninput=renderHistory;
+$("inventorySearch")?.addEventListener("input", renderStatus);
+$("pdaSearch")?.addEventListener("input", renderPdaTable);
+$("staffSearch")?.addEventListener("input", renderStaffTable);
+$("historySearch")?.addEventListener("input", renderHistory);
 
 function setMode(m){mode=m;queue=[];$("checkoutMode").classList.toggle("selected",m==="checkout");$("checkinMode").classList.toggle("selected",m==="checkin");$("submitTxnBtn").textContent=m==="checkout"?"ยืนยันเบิกออก":"ยืนยันคืนเข้าตู้";renderQueue();}
 $("checkoutMode").onclick=()=>setMode("checkout"); $("checkinMode").onclick=()=>setMode("checkin");
