@@ -737,9 +737,21 @@ $("newPdaBtn").onclick = () => {
   openDialog(
     "เพิ่ม PDA",
     `
-      <label>PDA ID
-        <input name="pda_id" required>
-      </label>
+      <label>PDA ชื่อ
+  <input
+    name="pda_id"
+    required
+    placeholder="เช่น RC04"
+  >
+</label>
+
+<label>SN (Serial Number)
+  <input
+    name="serial_number"
+    required
+    placeholder="กรอก Serial Number"
+  >
+</label>
 
       <label>แผนก
         <select name="department_id" required>
