@@ -36,8 +36,24 @@ function startClock() {
   clockTimer = setInterval(updateClock, 1000);
 }
 async function showApp(user){startClock();$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("userEmail").textContent=user.email||"";await loadAll()}
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();const {error}=await db.auth.signInWithPassword({email:val("email"),password:val("password")});$("loginMessage").textContent=error?error.message:"กำลังเข้าสู่ระบบ..."});
-$("logoutBtn").onclick=()=>db.auth.signOut();
+
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+
+  $("loginMessage").textContent = "กำลังตรวจสอบข้อมูล...";
+
+  const { error } = await db.auth.signInWithPassword({
+    email: val("email"),
+    password: val("password")
+  });
+
+  if (error) {
+    $("loginMessage").textContent = error.message;
+  } else {
+    $("loginMessage").textContent = "เข้าสู่ระบบสำเร็จ กำลังโหลด...";
+  }
+});
+
 $("soundBtn").onclick=()=>{soundOn=!soundOn;$("soundBtn").textContent=soundOn?"🔔":"🔕";toast(soundOn?"เปิดเสียงแล้ว":"ปิดเสียงแล้ว")};
 
 async function loadAll(){
