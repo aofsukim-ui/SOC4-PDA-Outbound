@@ -39,7 +39,7 @@ async function init() {
 function showLogin() { $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden"); }
 function startClock() {
   const update = () => { const el = $("currentDateTime"); if (el) el.textContent = new Intl.DateTimeFormat("th-TH", {timeZone:"Asia/Bangkok",dateStyle:"medium",timeStyle:"medium",hour12:false}).format(new Date()); };
-  update(); clearInterval(clockTimer); clockTimer = setInterval(() => { update(); if (pdas.length) renderStatus(); }, 1000);
+  update(); clearInterval(clockTimer); clockTimer = setInterval(update, 1000);
 }
 async function showApp(user) {
   startClock(); $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden"); $("userEmail").textContent = user.email || ""; await loadAll();
@@ -108,22 +108,6 @@ function renderStats(){
   $("outCount").textContent=list.filter(p=>p.status==="checked_out").length;
   $("repairCount").textContent=list.filter(p=>p.status==="repair").length;
 }
-function formatThaiDateTime(value, kind="date"){
-  if(!value) return "-";
-  const d=new Date(value);
-  if(Number.isNaN(d.getTime())) return "-";
-  if(kind==="date") return new Intl.DateTimeFormat("th-TH",{timeZone:"Asia/Bangkok",day:"numeric",month:"numeric",year:"numeric"}).format(d);
-  return new Intl.DateTimeFormat("th-TH",{timeZone:"Asia/Bangkok",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(d)+" น.";
-}
-function formatUsageDuration(ms){
-  if(!Number.isFinite(ms)||ms<0) return "-";
-  const totalSeconds=Math.floor(ms/1000);
-  const days=Math.floor(totalSeconds/86400);
-  const hours=Math.floor((totalSeconds%86400)/3600);
-  const minutes=Math.floor((totalSeconds%3600)/60);
-  const seconds=totalSeconds%60;
-  return (days?days+" วัน ":"")+(hours?hours+" ชม. ":"")+(minutes?minutes+" นาที ":"")+seconds+" วินาที";
-}
 function renderStatus(){
   const dept=depts.find(d=>d.id===selectedDept()), q=val("inventorySearch").toLowerCase();
   const all=pdas.filter(p=>p.department_id===selectedDept());
@@ -131,38 +115,12 @@ function renderStatus(){
   const available=all.filter(p=>p.status==="available").length, checkedOut=all.filter(p=>p.status==="checked_out").length, repair=all.filter(p=>p.status==="repair").length;
   const heading=$("statusHeading"); if(heading) heading.textContent=`สถานะ PDA ในตู้นี้ (${dept?.name||"-"})`;
   $("statusSummary").innerHTML=`<span>📦 ทั้งหมด ${all.length} เครื่อง</span><span class="sum-green">🟢 ว่าง ${available} เครื่อง</span><span class="sum-red">🔴 เบิกไป ${checkedOut} เครื่อง</span><span class="sum-orange">🟠 ซ่อม ${repair} เครื่อง</span>`;
-  const now=Date.now();
   $("statusGrid").innerHTML=list.map(p=>{
     const cls=p.status==="checked_out"?"out":p.status==="repair"?"repair":"available";
     const label=p.status==="checked_out"?"ถูกเบิก":p.status==="repair"?"ซ่อมบำรุง":"ว่างในตู้";
-    const logs=history
-      .filter(h=>h.pda_id===p.pda_id&&h.department_id===p.department_id)
-      .sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
-    const lastCheckout=[...logs].reverse().find(h=>h.action==="checkout");
-    const checkoutAt=lastCheckout?.created_at ? new Date(lastCheckout.created_at) : null;
-    const lastCheckin=checkoutAt
-      ? logs.find(h=>h.action==="checkin"&&new Date(h.created_at)>checkoutAt)
-      : null;
-    const checkinAt=lastCheckin?.created_at ? new Date(lastCheckin.created_at) : null;
-    const running=p.status==="checked_out"&&checkoutAt;
-    const durationEnd=running?new Date(now):checkinAt;
-    const usage=checkoutAt&&durationEnd
-      ? formatUsageDuration(durationEnd-checkoutAt)
-      : (p.status==="checked_out"?"กำลังจับเวลา":"-");
-    return `<div class="status-card ${cls}">
-      <div class="status-card-main">
-        <div class="status-name"><span class="status-dot">●</span><b>${esc(p.pda_id)}</b></div>
-        <small>SN: ${esc(p.serial_number||"-")} (PDA)</small>
-        <small>📅 วันที่เบิกล่าสุด: ${checkoutAt?formatThaiDateTime(checkoutAt,"date"):"-"}</small>
-        <small>⏰ เวลาเบิกล่าสุด: ${checkoutAt?formatThaiDateTime(checkoutAt,"time"):"-"}</small>
-        <small>👤 Staff ID ผู้เบิก: ${lastCheckout?.staff_id?esc(lastCheckout.staff_id):"-"}</small>
-        <small>📅 วันที่คืนล่าสุด: ${checkinAt?formatThaiDateTime(checkinAt,"date"):(running?"ยังไม่คืน":"-")}</small>
-        <small>⏰ เวลาคืนล่าสุด: ${checkinAt?formatThaiDateTime(checkinAt,"time"):(running?"กำลังใช้งาน":"-")}</small>
-        <small>👤 Staff ID ผู้คืน: ${lastCheckin?.staff_id?esc(lastCheckin.staff_id):(running?"ยังไม่คืน":"-")}</small>
-        <small class="usage-time">⏱️ เวลาการใช้งาน: ${usage}${running?" (เรียลไทม์)":""}</small>
-        ${p.current_staff_id?`<small>ผู้ถือครอง: ${esc(p.current_staff_id)}</small>`:""}
-      </div><span class="status-badge">${label}</span>
-    </div>`;
+    const last=history.filter(h=>h.pda_id===p.pda_id&&h.department_id===p.department_id&&h.action==="checkout").sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0];
+    const dt=last?new Date(last.created_at):null;
+    return `<div class="status-card ${cls}"><div class="status-card-main"><div class="status-name"><span class="status-dot">●</span><b>${esc(p.pda_id)}</b></div><small>SN: ${esc(p.serial_number||"-")} (PDA)</small><small>วันที่เบิกล่าสุด: ${dt?dt.toLocaleDateString("th-TH"):"-"}</small><small>เวลาเบิกล่าสุด: ${dt?dt.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})+" น.":"-"}</small>${p.current_staff_id?`<small>ผู้ถือครอง: ${esc(p.current_staff_id)}</small>`:""}</div><span class="status-badge">${label}</span></div>`;
   }).join("")||'<p class="hint">ไม่พบข้อมูล PDA ในแผนกนี้</p>';
 }
 function statusText(s){return s==="available"?"อยู่ในตู้":s==="checked_out"?"ถูกเบิก":"ซ่อมบำรุง";}
@@ -170,7 +128,7 @@ function renderPdaTable(){
   const q=val("pdaSearch").toLowerCase();
   $("pdaTable").innerHTML=pdas.filter(p=>p.pda_id.toLowerCase().includes(q)).map(p=>{
     const d=depts.find(x=>x.id===p.department_id);
-    return `<tr><td><b>${esc(p.pda_id)}</b></td><td>${esc(d?.name||"-")}</td><td><span class="status-label ${p.status==="available"?"available":p.status==="checked_out"?"out":"repair"}">${statusText(p.status)}</span></td><td>${esc(p.current_staff_id||"-")}</td><td><div class="table-actions"><button class="outline small-btn" onclick="editPda('${p.id}')">แก้ไข</button><button class="outline small-btn danger" onclick="deletePda('${p.id}')">ลบ</button></div></td></tr>`;
+    return `<tr><td><b>${esc(p.pda_id)}</b></td><td>${esc(p.owner||"-")}</td><td>${esc(d?.name||"-")}</td><td><span class="status-label ${p.status==="available"?"available":p.status==="checked_out"?"out":"repair"}">${statusText(p.status)}</span></td><td>${esc(p.current_staff_id||"-")}</td><td><div class="table-actions"><button class="outline small-btn" onclick="editPda('${p.id}')">แก้ไข</button><button class="outline small-btn danger" onclick="deletePda('${p.id}')">ลบ</button></div></td></tr>`;
   }).join("");
 }
 // ตารางพนักงาน: เพิ่มคอลัมน์ Sub และค้นหาด้วย Staff ID / ชื่อ / Sub
@@ -222,6 +180,7 @@ function subOptions(selected=""){
 $("newPdaBtn").onclick=()=>openDialog("เพิ่ม PDA",`
   <label>PDA ชื่อ<input name="pda_id" required placeholder="เช่น RC04"></label>
   <label>SN (Serial Number)<input name="serial_number" required placeholder="กรอก Serial Number"></label>
+  <label>เจ้าของเครื่อง<input name="owner" placeholder="ระบุเจ้าของเครื่อง"></label>
   <label>แผนก<select name="department_id" required>${deptOptions(selectedDept())}</select></label>
   <label>สถานะ<select name="status"><option value="available">อยู่ในตู้</option><option value="repair">ซ่อมบำรุง</option></select></label>
 `,{type:"pda"});
@@ -229,6 +188,8 @@ window.editPda=id=>{
   const p=pdas.find(x=>x.id===id);if(!p)return toast("ไม่พบข้อมูล PDA");
   openDialog("แก้ไข PDA",`
     <label>PDA ID<input name="pda_id" required value="${esc(p.pda_id)}"></label>
+    <label>SN (Serial Number)<input name="serial_number" value="${esc(p.serial_number||"")}" placeholder="กรอก Serial Number"></label>
+    <label>เจ้าของเครื่อง<input name="owner" value="${esc(p.owner||"")}" placeholder="ระบุเจ้าของเครื่อง"></label>
     <label>แผนก<select name="department_id">${deptOptions(p.department_id)}</select></label>
     <label>สถานะ<select name="status"><option value="available" ${p.status==="available"?"selected":""}>อยู่ในตู้</option><option value="repair" ${p.status==="repair"?"selected":""}>ซ่อมบำรุง</option><option value="checked_out" ${p.status==="checked_out"?"selected":""}>ถูกเบิก</option></select></label>
   `,{type:"pda",id});
