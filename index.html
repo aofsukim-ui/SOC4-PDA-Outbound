@@ -95,7 +95,24 @@
     </main>
   </div>
 
-  <dialog id="editDialog"><form method="dialog" id="editForm"><div class="dialog-head"><h3 id="dialogTitle">เพิ่มข้อมูล</h3><button class="icon-btn" value="cancel">✕</button></div><div id="dialogFields"></div><div class="dialog-actions"><button class="outline" value="cancel">ยกเลิก</button><button id="saveDialogBtn" class="primary" value="default">บันทึก</button></div></form></dialog>
-  <div id="toast" class="toast"></div>
+
+<dialog id="editDialog">
+  <form id="editForm">
+    <div class="dialog-head">
+      <h3 id="dialogTitle">เพิ่มข้อมูล</h3>
+      <button type="button" class="icon-btn"
+        onclick="document.getElementById('editDialog').close()">✕</button>
+    </div>
+
+    <div id="dialogFields"></div>
+
+    <div class="dialog-actions">
+      <button type="button" class="outline"
+        onclick="document.getElementById('editDialog').close()">ยกเลิก</button>
+      <button type="submit" id="saveDialogBtn" class="primary">บันทึก</button>
+    </div>
+  </form>
+</dialog>
+
   <script src="app.js"></script>
 </body></html>
