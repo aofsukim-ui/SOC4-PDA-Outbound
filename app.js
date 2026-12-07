@@ -325,8 +325,12 @@ function renderStatus() {
     p => p.status === "repair"
   ).length;
 
-  $("statusHeading").textContent =
+const statusHeading = $("statusHeading");
+
+if (statusHeading) {
+  statusHeading.textContent =
     `สถานะ PDA ในตู้นี้ (${dept?.name || "-"})`;
+}
 
   $("statusSummary").innerHTML = `
     <span>📦 ทั้งหมด ${all.length} เครื่อง</span>
