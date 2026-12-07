@@ -153,11 +153,13 @@ function renderStatus(){
       <div class="status-card-main">
         <div class="status-name"><span class="status-dot">●</span><b>${esc(p.pda_id)}</b></div>
         <small>SN: ${esc(p.serial_number||"-")} (PDA)</small>
-        <small>วันที่เบิกล่าสุด: ${checkoutAt?formatThaiDateTime(checkoutAt,"date"):"-"}</small>
-        <small>เวลาเบิกล่าสุด: ${checkoutAt?formatThaiDateTime(checkoutAt,"time"):"-"}</small>
-        <small>วันที่คืนล่าสุด: ${checkinAt?formatThaiDateTime(checkinAt,"date"):(running?"ยังไม่คืน":"-")}</small>
-        <small>เวลาคืนล่าสุด: ${checkinAt?formatThaiDateTime(checkinAt,"time"):(running?"กำลังใช้งาน":"-")}</small>
-        <small class="usage-time">เวลาการใช้งาน: ${usage}${running?" (เรียลไทม์)":""}</small>
+        <small>📅 วันที่เบิกล่าสุด: ${checkoutAt?formatThaiDateTime(checkoutAt,"date"):"-"}</small>
+        <small>⏰ เวลาเบิกล่าสุด: ${checkoutAt?formatThaiDateTime(checkoutAt,"time"):"-"}</small>
+        <small>👤 Staff ID ผู้เบิก: ${lastCheckout?.staff_id?esc(lastCheckout.staff_id):"-"}</small>
+        <small>📅 วันที่คืนล่าสุด: ${checkinAt?formatThaiDateTime(checkinAt,"date"):(running?"ยังไม่คืน":"-")}</small>
+        <small>⏰ เวลาคืนล่าสุด: ${checkinAt?formatThaiDateTime(checkinAt,"time"):(running?"กำลังใช้งาน":"-")}</small>
+        <small>👤 Staff ID ผู้คืน: ${lastCheckin?.staff_id?esc(lastCheckin.staff_id):(running?"ยังไม่คืน":"-")}</small>
+        <small class="usage-time">⏱️ เวลาการใช้งาน: ${usage}${running?" (เรียลไทม์)":""}</small>
         ${p.current_staff_id?`<small>ผู้ถือครอง: ${esc(p.current_staff_id)}</small>`:""}
       </div><span class="status-badge">${label}</span>
     </div>`;
