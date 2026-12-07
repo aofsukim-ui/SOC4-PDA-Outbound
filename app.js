@@ -1,12 +1,17 @@
 
-// SOC4 PDA Outbound - app.js
-// รองรับ Sub Dropdown 10 รายการ
+/* =====================================================
+   SOC4 PDA - OUTBOUND MANAGEMENT
+   Full Version + Staff Sub + PDA Usage Duration
+===================================================== */
 
 // ตั้งค่า Supabase
 const SUPABASE_URL = "https://kftmttuddfsdzrqqqjhc.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_l2aHjebrm4GU-eIAF9eLUg_1eoWcHFF";
 
-const configured = !SUPABASE_URL.includes("ใส่_") && !SUPABASE_ANON_KEY.includes("ใส่_");
+const SUB_OPTIONS = [
+  "YSL", "R89", "WASA", "RG", "PPO",
+  "WAS", "DSR", "SPT", "CYD", "SPR"
+];
 
 const $ = id => document.getElementById(id);
 
@@ -21,14 +26,15 @@ let soundOn = true;
 let scanner = null;
 let editContext = null;
 let clockTimer = null;
+let usageTimer = null;
+let toastTimer = null;
+let currentUser = null;
+let loading = false;
 
-// รายการ Sub
-const SUB_OPTIONS = [
-  "YSL", "R89", "WASA", "RG", "PPO",
-  "WAS", "DSR", "SPT", "CYD", "SPR"
-];
-
+// =====================================================
 // แจ้งเตือน
+// =====================================================
+
 function toast(msg) {
   let t = $("toast");
 
@@ -42,14 +48,17 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add("show");
 
-  clearTimeout(window.toastTimer);
+  clearTimeout(toastTimer);
 
-  window.toastTimer = setTimeout(() => {
+  toastTimer = setTimeout(() => {
     t.classList.remove("show");
   }, 2600);
 }
 
+// =====================================================
 // เสียงแจ้งเตือน
+// =====================================================
+
 function beep() {
   if (!soundOn) return;
 
@@ -62,14 +71,19 @@ function beep() {
     g.connect(c.destination);
 
     o.frequency.value = 880;
-    g.gain.value = .06;
+    g.gain.value = 0.06;
 
     o.start();
-    o.stop(c.currentTime + .12);
+    o.stop(c.currentTime + 0.12);
+
+    o.onended = () => c.close();
   } catch {}
 }
 
-// ป้องกัน HTML injection
+// =====================================================
+// ป้องกัน HTML Injection
+// =====================================================
+
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({
     "&": "&amp;",
@@ -81,48 +95,171 @@ function esc(s) {
 }
 
 function val(id) {
-  return $(id).value.trim();
+  return $(id)?.value?.trim() || "";
 }
 
-// เริ่มต้นระบบ
-async function init() {
-  if (!configured) {
-    $("loginMessage").textContent =
-      "กรุณาตั้งค่า Supabase URL และ anon key ในไฟล์ app.js ก่อนใช้งาน";
+// =====================================================
+// วันที่และเวลา
+// =====================================================
 
-    $("loginForm").querySelector("button").disabled = true;
-    return;
+function formatDate(date) {
+  if (!date) return "-";
+
+  return new Date(date).toLocaleDateString("th-TH", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "Asia/Bangkok"
+  });
+}
+
+function formatTime(date) {
+  if (!date) return "-";
+
+  return new Date(date).toLocaleTimeString("th-TH", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Bangkok"
+  }) + " น.";
+}
+
+function durationMinutes(start, end) {
+  if (!start || !end) return 0;
+
+  return Math.max(
+    0,
+    Math.floor(
+      (new Date(end).getTime() -
+       new Date(start).getTime()) / 60000
+    )
+  );
+}
+
+function formatDuration(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+
+  if (h > 0) {
+    return `${h.toLocaleString("th-TH")} ชั่วโมง ${m} นาที`;
   }
 
-  db = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_ANON_KEY
-  );
+  return `${m} นาที`;
+}
 
-  db.auth.onAuthStateChange((_e, session) => {
-    if (session) {
-      showApp(session.user);
+// =====================================================
+// เริ่มต้นระบบ
+// =====================================================
+
+async function init() {
+  try {
+    if (
+      !SUPABASE_URL ||
+      !SUPABASE_ANON_KEY ||
+      !window.supabase
+    ) {
+      toast("ไม่พบการตั้งค่า Supabase");
+      return;
+    }
+
+    db = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY
+    );
+
+    db.auth.onAuthStateChange((event, session) => {
+      if (session) {
+        currentUser = session.user;
+
+        if (event === "SIGNED_IN") {
+          showApp(session.user);
+        }
+      } else {
+        currentUser = null;
+        stopTimers();
+        showLogin();
+      }
+    });
+
+    const { data, error } = await db.auth.getSession();
+
+    if (error) throw error;
+
+    if (data.session) {
+      currentUser = data.session.user;
+      await showApp(data.session.user);
     } else {
       showLogin();
     }
-  });
 
-  const { data: { session } } = await db.auth.getSession();
-
-  if (session) {
-    showApp(session.user);
-  } else {
-    showLogin();
+  } catch (e) {
+    console.error(e);
+    toast("เริ่มระบบไม่สำเร็จ: " + e.message);
   }
 }
 
+// =====================================================
 // หน้าเข้าสู่ระบบ
+// =====================================================
+
 function showLogin() {
-  $("loginView").classList.remove("hidden");
-  $("appView").classList.add("hidden");
+  $("loginView")?.classList.remove("hidden");
+  $("appView")?.classList.add("hidden");
 }
 
-// นาฬิกา
+async function showApp(user) {
+  currentUser = user;
+
+  $("loginView")?.classList.add("hidden");
+  $("appView")?.classList.remove("hidden");
+
+  if ($("userEmail")) {
+    $("userEmail").textContent = user.email || "";
+  }
+
+  startClock();
+  startUsageTimer();
+
+  await loadAll();
+}
+
+// =====================================================
+// Login
+// =====================================================
+
+$("loginForm")?.addEventListener("submit", async e => {
+  e.preventDefault();
+
+  if (!db) return;
+
+  $("loginMessage").textContent = "กำลังตรวจสอบข้อมูล...";
+
+  const { error } = await db.auth.signInWithPassword({
+    email: val("email"),
+    password: val("password")
+  });
+
+  if (error) {
+    $("loginMessage").textContent = error.message;
+  } else {
+    $("loginMessage").textContent = "เข้าสู่ระบบสำเร็จ";
+  }
+});
+
+// =====================================================
+// Logout
+// =====================================================
+
+$("logoutBtn")?.addEventListener("click", async () => {
+  const { error } = await db.auth.signOut();
+
+  if (error) toast(error.message);
+});
+
+// =====================================================
+// นาฬิกาหน้าหลัก
+// =====================================================
+
 function startClock() {
   const updateClock = () => {
     const el = $("currentDateTime");
@@ -143,57 +280,46 @@ function startClock() {
   clockTimer = setInterval(updateClock, 1000);
 }
 
-// แสดงหน้าหลัก
-async function showApp(user) {
-  startClock();
+// =====================================================
+// อัปเดตเวลาใช้งาน PDA ทุก 1 นาที
+// =====================================================
 
-  $("loginView").classList.add("hidden");
-  $("appView").classList.remove("hidden");
+function startUsageTimer() {
+  clearInterval(usageTimer);
 
-  $("userEmail").textContent = user.email || "";
-
-  await loadAll();
+  usageTimer = setInterval(() => {
+    if (!$("appView")?.classList.contains("hidden")) {
+      renderStatus();
+    }
+  }, 60000);
 }
 
-// เข้าสู่ระบบ
-$("loginForm").addEventListener("submit", async e => {
-  e.preventDefault();
+function stopTimers() {
+  clearInterval(clockTimer);
+  clearInterval(usageTimer);
+}
 
-  $("loginMessage").textContent = "กำลังตรวจสอบข้อมูล...";
+// =====================================================
+// เปิด / ปิดเสียง
+// =====================================================
 
-  const { error } = await db.auth.signInWithPassword({
-    email: val("email"),
-    password: val("password")
-  });
-
-  if (error) {
-    $("loginMessage").textContent = error.message;
-  } else {
-    $("loginMessage").textContent =
-      "เข้าสู่ระบบสำเร็จ กำลังโหลด...";
-  }
-});
-
-// ออกจากระบบ
-$("logoutBtn").onclick = async () => {
-  const { error } = await db.auth.signOut();
-
-  if (error) {
-    toast(error.message);
-  }
-};
-
-// เปิดปิดเสียง
-$("soundBtn").onclick = () => {
+$("soundBtn")?.addEventListener("click", () => {
   soundOn = !soundOn;
 
   $("soundBtn").textContent = soundOn ? "🔔" : "🔕";
 
   toast(soundOn ? "เปิดเสียงแล้ว" : "ปิดเสียงแล้ว");
-};
+});
 
-// โหลดข้อมูลจาก Supabase
+// =====================================================
+// โหลดข้อมูล Supabase
+// =====================================================
+
 async function loadAll() {
+  if (loading || !db) return;
+
+  loading = true;
+
   try {
     const tables = [
       "departments",
@@ -222,12 +348,18 @@ async function loadAll() {
     renderAll();
 
   } catch (e) {
-    console.error("LOAD ALL ERROR:", e);
+    console.error("LOAD ERROR:", e);
     toast("โหลดข้อมูลไม่สำเร็จ: " + e.message);
+
+  } finally {
+    loading = false;
   }
 }
 
+// =====================================================
 // แสดงข้อมูลทั้งหมด
+// =====================================================
+
 function renderAll() {
   renderDepartments();
   renderStats();
@@ -237,9 +369,15 @@ function renderAll() {
   renderHistory();
 }
 
-// แสดงแผนก
+// =====================================================
+// แผนก
+// =====================================================
+
 function renderDepartments() {
   const s = $("deptSelect");
+
+  if (!s) return;
+
   const old = s.value;
 
   s.innerHTML = depts.map(d =>
@@ -250,7 +388,8 @@ function renderDepartments() {
     new URLSearchParams(location.search).get("dept");
 
   const target = depts.find(d =>
-    d.name.toLowerCase() === (requested || "").toLowerCase()
+    d.name.toLowerCase() ===
+    (requested || "").toLowerCase()
   );
 
   if (target) {
@@ -261,10 +400,13 @@ function renderDepartments() {
 }
 
 function selectedDept() {
-  return $("deptSelect").value;
+  return val("deptSelect");
 }
 
+// =====================================================
 // สรุปจำนวน PDA
+// =====================================================
+
 function renderStats() {
   const list = pdas.filter(
     p => p.department_id === selectedDept()
@@ -282,7 +424,10 @@ function renderStats() {
     list.filter(p => p.status === "repair").length;
 }
 
-// แสดงสถานะ PDA
+// =====================================================
+// สถานะ PDA พร้อมวันที่เบิก / คืน / เวลาใช้งาน
+// =====================================================
+
 function renderStatus() {
   const dept = depts.find(
     d => d.id === selectedDept()
@@ -327,63 +472,136 @@ function renderStatus() {
   `;
 
   $("statusGrid").innerHTML = list.map(p => {
+
     const cls = p.status === "checked_out"
       ? "out"
       : p.status === "repair" ? "repair" : "available";
 
     const label = p.status === "checked_out"
       ? "ถูกเบิก"
-      : p.status === "repair" ? "ซ่อมบำรุง" : "ว่างในตู้";
+      : p.status === "repair"
+        ? "ซ่อมบำรุง"
+        : "ว่างในตู้";
 
-    const lastCheckout = history
+    // ประวัติของ PDA เครื่องนี้
+    const logs = history
       .filter(h =>
         h.pda_id === p.pda_id &&
         h.department_id === p.department_id &&
-        h.action === "checkout"
+        (h.action === "checkout" || h.action === "checkin")
       )
       .sort((a, b) =>
-        new Date(b.created_at) - new Date(a.created_at)
-      )[0];
+        new Date(a.created_at) - new Date(b.created_at)
+      );
 
-    const checkoutDate = lastCheckout
-      ? new Date(lastCheckout.created_at)
-      : null;
+    // เบิกล่าสุด
+    let lastCheckout = null;
 
-    const dateText = checkoutDate
-      ? checkoutDate.toLocaleDateString("th-TH")
-      : "-";
+    // คืนล่าสุด
+    let lastCheckin = null;
 
-    const timeText = checkoutDate
-      ? checkoutDate.toLocaleTimeString("th-TH", {
-          hour: "2-digit",
-          minute: "2-digit"
-        }) + " น."
-      : "-";
+    logs.forEach(h => {
+      if (h.action === "checkout") {
+        lastCheckout = h;
+      }
+
+      if (h.action === "checkin") {
+        lastCheckin = h;
+      }
+    });
+
+    const checkoutDate =
+      lastCheckout?.created_at || null;
+
+    const checkinDate =
+      lastCheckin?.created_at || null;
+
+    // คืนหลังจากการเบิกล่าสุดหรือยัง
+    const returned = Boolean(
+      checkoutDate &&
+      checkinDate &&
+      new Date(checkinDate) >= new Date(checkoutDate)
+    );
+
+    // คำนวณเวลาใช้งาน
+    let usage = 0;
+    let usageText = "-";
+
+    if (checkoutDate) {
+      if (p.status === "checked_out") {
+        usage = durationMinutes(
+          checkoutDate,
+          new Date()
+        );
+
+        usageText =
+          "กำลังใช้งาน " + formatDuration(usage);
+
+      } else if (returned) {
+        usage = durationMinutes(
+          checkoutDate,
+          checkinDate
+        );
+
+        usageText =
+          "ใช้งานทั้งหมด " + formatDuration(usage);
+      }
+    }
 
     return `
       <div class="status-card ${cls}">
         <div class="status-card-main">
+
           <div class="status-name">
             <span class="status-dot">●</span>
             <b>${esc(p.pda_id)}</b>
           </div>
 
-          <small>SN: ${esc(p.serial_number || "-")} (PDA)</small>
-          <small>วันที่เบิกล่าสุด: ${dateText}</small>
-          <small>เวลาเบิกล่าสุด: ${timeText}</small>
+          <small>
+            SN: ${esc(p.serial_number || "-")} (PDA)
+          </small>
+
+          <small>
+            📅 วันที่เบิกล่าสุด:
+            ${formatDate(checkoutDate)}
+          </small>
+
+          <small>
+            🕒 เวลาเบิกล่าสุด:
+            ${formatTime(checkoutDate)}
+          </small>
+
+          <small>
+            📅 วันที่คืนล่าสุด:
+            ${returned ? formatDate(checkinDate) : "-"}
+          </small>
+
+          <small>
+            🕒 เวลาคืนล่าสุด:
+            ${returned ? formatTime(checkinDate) : "-"}
+          </small>
+
+          <small>
+            ⏱ ${usageText}
+          </small>
 
           ${p.current_staff_id
             ? `<small>ผู้ถือครอง: ${esc(p.current_staff_id)}</small>`
             : ""}
+
         </div>
 
         <span class="status-badge">${label}</span>
       </div>
     `;
-  }).join("") || '<p class="hint">ไม่พบข้อมูล PDA ในแผนกนี้</p>';
+  }).join("") ||
+    '<p class="hint">ไม่พบข้อมูล PDA ในแผนกนี้</p>';
 }
 
+// =====================================================
 // แปลงสถานะ
+// =====================================================
+
 function statusText(s) {
   return s === "available"
     ? "อยู่ในตู้"
@@ -392,12 +610,17 @@ function statusText(s) {
       : "ซ่อมบำรุง";
 }
 
+// =====================================================
 // ตาราง PDA
+// =====================================================
+
 function renderPdaTable() {
   const q = val("pdaSearch").toLowerCase();
 
   $("pdaTable").innerHTML = pdas
-    .filter(p => p.pda_id.toLowerCase().includes(q))
+    .filter(p =>
+      (p.pda_id || "").toLowerCase().includes(q)
+    )
     .map(p => {
       const d = depts.find(
         x => x.id === p.department_id
@@ -425,12 +648,12 @@ function renderPdaTable() {
           <td>
             <div class="table-actions">
               <button class="outline small-btn"
-                onclick="editPda('${p.id}')">
+                onclick="editPda('${esc(p.id)}')">
                 แก้ไข
               </button>
 
               <button class="outline small-btn danger"
-                onclick="deletePda('${p.id}')">
+                onclick="deletePda('${esc(p.id)}')">
                 ลบ
               </button>
             </div>
@@ -440,8 +663,10 @@ function renderPdaTable() {
     }).join("");
 }
 
+// =====================================================
 // ตารางพนักงาน
-// เพิ่ม Sub และค้นหา Staff ID / ชื่อ / Sub
+// =====================================================
+
 function renderStaffTable() {
   const q = val("staffSearch").toLowerCase();
 
@@ -459,19 +684,21 @@ function renderStaffTable() {
         <td>${esc(s.full_name)}</td>
         <td>${esc(s.sub || "-")}</td>
 
-        <td>${esc(
-          depts.find(d => d.id === s.department_id)?.name || "-"
-        )}</td>
+        <td>
+          ${esc(
+            depts.find(d => d.id === s.department_id)?.name || "-"
+          )}
+        </td>
 
         <td>
           <div class="table-actions">
             <button class="outline small-btn"
-              onclick="editStaff('${s.id}')">
+              onclick="editStaff('${esc(s.id)}')">
               แก้ไข
             </button>
 
             <button class="outline small-btn danger"
-              onclick="deleteStaff('${s.id}')">
+              onclick="deleteStaff('${esc(s.id)}')">
               ลบ
             </button>
           </div>
@@ -480,19 +707,30 @@ function renderStaffTable() {
     `).join("");
 }
 
+// =====================================================
 // ประวัติ
+// =====================================================
+
 function renderHistory() {
   const q = val("historySearch").toLowerCase();
 
   $("historyTable").innerHTML = history
     .filter(h =>
-      (h.pda_id + " " + h.staff_id)
-        .toLowerCase()
-        .includes(q)
+      (
+        (h.pda_id || "") + " " +
+        (h.staff_id || "")
+      ).toLowerCase().includes(q)
+    )
+    .sort((a, b) =>
+      new Date(b.created_at) - new Date(a.created_at)
     )
     .map(h => `
       <tr>
-        <td>${new Date(h.created_at).toLocaleString("th-TH")}</td>
+        <td>
+          ${new Date(h.created_at).toLocaleString("th-TH", {
+            timeZone: "Asia/Bangkok"
+          })}
+        </td>
 
         <td>
           ${h.action === "checkout" ? "เบิกออก" : "คืนเข้าตู้"}
@@ -501,16 +739,21 @@ function renderHistory() {
         <td>${esc(h.pda_id)}</td>
         <td>${esc(h.staff_id)}</td>
 
-        <td>${esc(
-          depts.find(d => d.id === h.department_id)?.name || "-"
-        )}</td>
+        <td>
+          ${esc(
+            depts.find(d => d.id === h.department_id)?.name || "-"
+          )}
+        </td>
 
         <td>${esc(h.actor_email || "-")}</td>
       </tr>
     `).join("");
 }
 
+// =====================================================
 // ค้นหาและเปลี่ยนแผนก
+// =====================================================
+
 $("deptSelect").onchange = () => {
   renderStats();
   renderStatus();
@@ -521,7 +764,10 @@ $("pdaSearch").oninput = renderPdaTable;
 $("staffSearch").oninput = renderStaffTable;
 $("historySearch").oninput = renderHistory;
 
-// เลือกโหมดเบิกและคืน
+// =====================================================
+// เลือกโหมดเบิก / คืน
+// =====================================================
+
 function setMode(m) {
   mode = m;
   queue = [];
@@ -535,7 +781,9 @@ function setMode(m) {
   );
 
   $("submitTxnBtn").textContent =
-    m === "checkout" ? "ยืนยันเบิกออก" : "ยืนยันคืนเข้าตู้";
+    m === "checkout"
+      ? "ยืนยันเบิกออก"
+      : "ยืนยันคืนเข้าตู้";
 
   renderQueue();
 }
@@ -543,16 +791,23 @@ function setMode(m) {
 $("checkoutMode").onclick = () => setMode("checkout");
 $("checkinMode").onclick = () => setMode("checkin");
 
-// รายการ PDA ที่รอทำรายการ
-function renderQueue() {
-  $("queueCount").textContent = queue.length + " เครื่อง";
+// =====================================================
+// รายการ PDA รอดำเนินการ
+// =====================================================
 
-  $("queueList").classList.toggle("empty", !queue.length);
+function renderQueue() {
+  $("queueCount").textContent =
+    queue.length + " เครื่อง";
+
+  $("queueList").classList.toggle(
+    "empty", !queue.length
+  );
 
   $("queueList").innerHTML = queue.length
     ? queue.map((id, i) => `
         <div class="queue-item">
           <span>${i + 1}. ${esc(id)}</span>
+
           <button class="small-btn outline danger"
             onclick="removeQueue(${i})">
             เอาออก
@@ -567,7 +822,10 @@ window.removeQueue = i => {
   renderQueue();
 };
 
+// =====================================================
 // เพิ่ม PDA เข้ารายการ
+// =====================================================
+
 $("addPdaBtn").onclick = () => {
   const id = val("pdaId").toUpperCase();
 
@@ -591,13 +849,19 @@ $("pdaId").addEventListener("keydown", e => {
   }
 });
 
+// =====================================================
 // ล้างรายการ
+// =====================================================
+
 $("clearQueueBtn").onclick = () => {
   queue = [];
   renderQueue();
 };
 
-// ยืนยันเบิกและคืน
+// =====================================================
+// ยืนยันเบิก / คืน PDA
+// =====================================================
+
 $("submitTxnBtn").onclick = async () => {
   const sid = val("staffId");
   const dept = selectedDept();
@@ -618,8 +882,17 @@ $("submitTxnBtn").onclick = async () => {
     return toast("พนักงานไม่ได้อยู่ในแผนกที่เลือก");
   }
 
-  const actor =
-    (await db.auth.getUser()).data.user?.email || "";
+  const { data: userData, error: userError } =
+    await db.auth.getUser();
+
+  if (userError) {
+    return toast(userError.message);
+  }
+
+  const actor = userData.user?.email || "";
+
+  // ตรวจสอบ PDA ทุกเครื่องก่อนบันทึก
+  const selectedPdas = [];
 
   for (const id of queue) {
     const p = pdas.find(
@@ -629,33 +902,28 @@ $("submitTxnBtn").onclick = async () => {
     );
 
     if (!p) {
-      toast("ไม่พบ PDA " + id + " ในแผนกนี้");
-      return;
+      return toast("ไม่พบ PDA " + id + " ในแผนกนี้");
     }
 
     if (mode === "checkout" && p.status !== "available") {
-      toast(id + " ไม่พร้อมเบิก (" + statusText(p.status) + ")");
-      return;
+      return toast(id + " ไม่พร้อมเบิก (" + statusText(p.status) + ")");
     }
 
     if (
       mode === "checkin" &&
-      (p.status !== "checked_out" ||
-       p.current_staff_id !== person.staff_id)
+      (
+        p.status !== "checked_out" ||
+        p.current_staff_id !== person.staff_id
+      )
     ) {
-      toast(id + " ไม่ได้ถูกเบิกโดยพนักงานคนนี้");
-      return;
+      return toast(id + " ไม่ได้ถูกเบิกโดยพนักงานคนนี้");
     }
+
+    selectedPdas.push(p);
   }
 
   try {
-    for (const id of queue) {
-      const p = pdas.find(
-        x =>
-          x.pda_id.toLowerCase() === id.toLowerCase() &&
-          x.department_id === dept
-      );
-
+    for (const p of selectedPdas) {
       const next = mode === "checkout"
         ? {
             status: "checked_out",
@@ -668,13 +936,20 @@ $("submitTxnBtn").onclick = async () => {
             checked_out_at: null
           };
 
-      const { error } = await db
+      const { data: updated, error } = await db
         .from("pdas")
         .update(next)
         .eq("id", p.id)
-        .eq("status", p.status);
+        .eq("status", p.status)
+        .select("id");
 
       if (error) throw error;
+
+      if (!updated || updated.length === 0) {
+        throw new Error(
+          p.pda_id + " มีการเปลี่ยนสถานะแล้ว กรุณาโหลดข้อมูลใหม่"
+        );
+      }
 
       const { error: logErr } = await db
         .from("transactions")
@@ -695,19 +970,26 @@ $("submitTxnBtn").onclick = async () => {
     $("staffId").value = "";
 
     renderQueue();
+
     await loadAll();
+
     beep();
 
   } catch (e) {
+    console.error(e);
+
     toast(
-      "บันทึกไม่สำเร็จ: " +
-      e.message +
-      " กรุณาตรวจสอบสถานะและประวัติ"
+      "บันทึกไม่สำเร็จ: " + e.message
     );
+
+    await loadAll();
   }
 };
 
-// เปิดหน้าต่างเพิ่มและแก้ไข
+// =====================================================
+// เปิดหน้าต่างเพิ่ม / แก้ไข
+// =====================================================
+
 function openDialog(title, fields, context) {
   editContext = context;
 
@@ -725,26 +1007,27 @@ function deptOptions(selected = "") {
   ).join("");
 }
 
-// Dropdown Sub
 function subOptions(selected = "") {
   return `
-    <option value="">เลือก Sub</option>
+    <option value="">-- เลือก Sub --</option>
     ${SUB_OPTIONS.map(sub => `
-      <option value="${sub}"
-        ${sub === selected ? "selected" : ""}>
-        ${sub}
-      </option>
+      <option value="${sub}" ${
+        sub === selected ? "selected" : ""
+      }>${sub}</option>
     `).join("")}
   `;
 }
 
+// =====================================================
 // เพิ่ม PDA
+// =====================================================
+
 $("newPdaBtn").onclick = () => {
   openDialog(
     "เพิ่ม PDA",
     `
-      <label>PDA ชื่อ
-        <input name="pda_id" required placeholder="เช่น RC04">
+      <label>PDA ID
+        <input name="pda_id" required placeholder="เช่น OBS02">
       </label>
 
       <label>SN (Serial Number)
@@ -768,7 +1051,10 @@ $("newPdaBtn").onclick = () => {
   );
 };
 
+// =====================================================
 // แก้ไข PDA
+// =====================================================
+
 window.editPda = id => {
   const p = pdas.find(x => x.id === id);
 
@@ -779,6 +1065,11 @@ window.editPda = id => {
     `
       <label>PDA ID
         <input name="pda_id" required value="${esc(p.pda_id)}">
+      </label>
+
+      <label>SN (Serial Number)
+        <input name="serial_number"
+          value="${esc(p.serial_number || "")}">
       </label>
 
       <label>แผนก
@@ -799,7 +1090,10 @@ window.editPda = id => {
   );
 };
 
+// =====================================================
 // ลบ PDA
+// =====================================================
+
 window.deletePda = async id => {
   if (!confirm("ยืนยันลบ PDA?")) return;
 
@@ -814,7 +1108,10 @@ window.deletePda = async id => {
   toast("ลบข้อมูลแล้ว");
 };
 
+// =====================================================
 // เพิ่มพนักงาน
+// =====================================================
+
 $("newStaffBtn").onclick = () => {
   openDialog(
     "เพิ่มพนักงาน",
@@ -828,7 +1125,7 @@ $("newStaffBtn").onclick = () => {
       </label>
 
       <label>Sub
-        <select name="sub">
+        <select name="sub" required>
           ${subOptions()}
         </select>
       </label>
@@ -843,7 +1140,10 @@ $("newStaffBtn").onclick = () => {
   );
 };
 
+// =====================================================
 // แก้ไขพนักงาน
+// =====================================================
+
 window.editStaff = id => {
   const s = staff.find(x => x.id === id);
 
@@ -861,7 +1161,7 @@ window.editStaff = id => {
       </label>
 
       <label>Sub
-        <select name="sub">
+        <select name="sub" required>
           ${subOptions(s.sub || "")}
         </select>
       </label>
@@ -876,7 +1176,10 @@ window.editStaff = id => {
   );
 };
 
+// =====================================================
 // ลบพนักงาน
+// =====================================================
+
 window.deleteStaff = async id => {
   if (!confirm("ยืนยันลบพนักงาน?")) return;
 
@@ -891,9 +1194,14 @@ window.deleteStaff = async id => {
   toast("ลบข้อมูลแล้ว");
 };
 
-// บันทึกข้อมูล
+// =====================================================
+// บันทึกข้อมูลเพิ่ม / แก้ไข
+// =====================================================
+
 $("editForm").onsubmit = async e => {
   e.preventDefault();
+
+  if (!editContext) return;
 
   const data = Object.fromEntries(
     new FormData(e.target).entries()
@@ -902,27 +1210,43 @@ $("editForm").onsubmit = async e => {
   const table =
     editContext.type === "pda" ? "pdas" : "staff";
 
-  const result = editContext.id
-    ? await db.from(table).update(data).eq("id", editContext.id)
-    : await db.from(table).insert(data);
+  try {
+    const result = editContext.id
+      ? await db
+          .from(table)
+          .update(data)
+          .eq("id", editContext.id)
+      : await db
+          .from(table)
+          .insert(data);
 
-  if (result.error) {
-    toast(result.error.message);
-    return;
+    if (result.error) {
+      throw result.error;
+    }
+
+    $("editDialog").close();
+
+    await loadAll();
+
+    toast("บันทึกข้อมูลแล้ว");
+
+  } catch (e) {
+    console.error(e);
+    toast("บันทึกไม่สำเร็จ: " + e.message);
   }
-
-  $("editDialog").close();
-
-  await loadAll();
-
-  toast("บันทึกข้อมูลแล้ว");
 };
 
+// =====================================================
 // กล้องสแกน QR Code
+// =====================================================
+
 $("cameraBtn").onclick = async () => {
   if (scanner) {
-    await scanner.stop();
-    scanner.clear();
+    try {
+      await scanner.stop();
+      scanner.clear();
+    } catch {}
+
     scanner = null;
 
     $("reader").classList.add("hidden");
@@ -965,12 +1289,18 @@ $("cameraBtn").onclick = async () => {
     $("cameraBtn").textContent = "ปิดกล้อง";
 
   } catch (e) {
+    console.error(e);
     toast("เปิดกล้องไม่ได้: ตรวจสอบสิทธิ์กล้องและ HTTPS");
+
     scanner = null;
+    $("reader").classList.add("hidden");
   }
 };
 
-// ส่งออกประวัติเป็น CSV
+// =====================================================
+// ส่งออกประวัติ CSV
+// =====================================================
+
 $("exportBtn").onclick = () => {
   const rows = [
     [
@@ -981,12 +1311,23 @@ $("exportBtn").onclick = () => {
       "แผนก",
       "ผู้บันทึก"
     ],
+
     ...history.map(h => [
-      new Date(h.created_at).toLocaleString("th-TH"),
-      h.action === "checkout" ? "เบิกออก" : "คืนเข้าตู้",
+      new Date(h.created_at).toLocaleString("th-TH", {
+        timeZone: "Asia/Bangkok"
+      }),
+
+      h.action === "checkout"
+        ? "เบิกออก"
+        : "คืนเข้าตู้",
+
       h.pda_id,
       h.staff_id,
-      depts.find(d => d.id === h.department_id)?.name || "",
+
+      depts.find(d =>
+        d.id === h.department_id
+      )?.name || "",
+
       h.actor_email || ""
     ])
   ];
@@ -997,19 +1338,26 @@ $("exportBtn").onclick = () => {
     ).join(",")
   ).join("\r\n");
 
-  const a = document.createElement("a");
-
-  a.href = URL.createObjectURL(
-    new Blob([csv], { type: "text/csv;charset=utf-8" })
+  const blob = new Blob(
+    [csv],
+    { type: "text/csv;charset=utf-8" }
   );
 
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+
+  a.href = url;
   a.download = "SOC4_PDA_History.csv";
+
   a.click();
 
-  URL.revokeObjectURL(a.href);
+  URL.revokeObjectURL(url);
 };
 
+// =====================================================
 // เมนูนำทาง
+// =====================================================
+
 document.querySelectorAll(".nav").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll(".nav").forEach(x =>
@@ -1022,11 +1370,18 @@ document.querySelectorAll(".nav").forEach(b => {
       p.classList.add("hidden")
     );
 
-    $("page-" + b.dataset.page).classList.remove("hidden");
+    const page = $("page-" + b.dataset.page);
 
-    $("pageTitle").textContent = b.textContent;
+    if (page) page.classList.remove("hidden");
+
+    if ($("pageTitle")) {
+      $("pageTitle").textContent = b.textContent.trim();
+    }
   };
 });
 
+// =====================================================
 // เริ่มระบบ
+// =====================================================
+
 init();
