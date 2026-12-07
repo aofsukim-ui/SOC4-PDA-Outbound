@@ -5,7 +5,26 @@ const configured = !SUPABASE_URL.includes("ใส่_") && !SUPABASE_ANON_KEY.in
 const $ = id => document.getElementById(id);
 let db=null, mode="checkout", queue=[], pdas=[], staff=[], depts=[], history=[], soundOn=true, scanner=null, editContext=null;
 
-function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)}
+
+function toast(msg) {
+  let t = $("toast");
+
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "toast";
+    t.className = "toast";
+    document.body.appendChild(t);
+  }
+
+  t.textContent = msg;
+  t.classList.add("show");
+
+  clearTimeout(window.toastTimer);
+  window.toastTimer = setTimeout(() => {
+    t.classList.remove("show");
+  }, 2600);
+}
+
 function beep(){if(!soundOn)return;try{const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.06;o.start();o.stop(c.currentTime+.12)}catch{}}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function val(id){return $(id).value.trim()}
