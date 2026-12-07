@@ -93,8 +93,6 @@ function renderStats() {
 
 
 function renderStatus() {
-
-function renderStatus() {
   const dept = depts.find(d => d.id === selectedDept());
   const q = val("inventorySearch").toLowerCase();
 
