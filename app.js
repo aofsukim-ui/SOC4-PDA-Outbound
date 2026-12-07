@@ -27,23 +27,36 @@ function esc(s) {
 function val(id) { return $(id)?.value.trim() || ""; }
 
 async function init() {
-  if (!configured) {
-    $("loginMessage").textContent = "กรุณาตั้งค่า Supabase URL และ anon key ในไฟล์ app.js ก่อนใช้งาน";
-    $("loginForm").querySelector("button").disabled = true; return;
+  const message = $("loginMessage");
+  const form = $("loginForm");
+  try {
+    if (!configured) throw new Error("กรุณาตั้งค่า Supabase URL และ anon key ในไฟล์ app.js ก่อนใช้งาน");
+    if (!window.supabase || typeof window.supabase.createClient !== "function") {
+      throw new Error("โหลด Supabase ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตหรือ CDN แล้วรีเฟรชหน้าเว็บ");
+    }
+    db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    if (!db || !db.auth) throw new Error("สร้างการเชื่อมต่อ Supabase ไม่สำเร็จ กรุณาตรวจสอบ URL และ Publishable/Anon Key");
+
+    // ตรวจสอบ session แยกจาก callback เพื่อป้องกัน auth lock
+    db.auth.onAuthStateChange((_event, session) => {
+      setTimeout(() => {
+        if (session) void showApp(session.user);
+        else showLogin();
+      }, 0);
+    });
+    if (message) message.textContent = "พร้อมเข้าสู่ระบบ";
+  } catch (error) {
+    console.error("SUPABASE INIT ERROR:", error);
+    if (message) message.textContent = error?.message || "เริ่มต้นระบบไม่สำเร็จ";
+    if (form) {
+      const button = form.querySelector('button[type="submit"]') || form.querySelector("button");
+      if (button) button.disabled = true;
+    }
   }
-  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  // ห้ามเรียก Supabase query ภายใน onAuthStateChange โดยตรง
-  // เพราะอาจติด auth lock ทำให้หน้าค้างที่ "กำลังตรวจสอบข้อมูล..."
-  db.auth.onAuthStateChange((_event, session) => {
-    setTimeout(() => {
-      if (session) {
-        void showApp(session.user);
-      } else {
-        showLogin();
-      }
-    }, 0);
-  });
 }
+// เริ่มสร้าง Supabase client ทันที ก่อนผูกส่วนการทำงานอื่นของหน้าเว็บ
+void init();
+
 function showLogin() { $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden"); }
 function startClock() {
   const update = () => { const el = $("currentDateTime"); if (el) el.textContent = new Intl.DateTimeFormat("th-TH", {timeZone:"Asia/Bangkok",dateStyle:"medium",timeStyle:"medium",hour12:false}).format(new Date()); };
@@ -56,6 +69,11 @@ $("loginForm").addEventListener("submit", async e => {
   e.preventDefault();
   const button = $("loginForm").querySelector('button[type="submit"]') || $("loginForm").querySelector("button");
   if (button) button.disabled = true;
+  if (!db || !db.auth) {
+    $("loginMessage").textContent = "ระบบเชื่อมต่อ Supabase ยังไม่พร้อม กรุณารีเฟรชหน้าเว็บ หากยังพบปัญหาให้ตรวจสอบการโหลด CDN และค่า Supabase";
+    if (button) button.disabled = false;
+    return;
+  }
   $("loginMessage").textContent = "กำลังตรวจสอบข้อมูล...";
   try {
     const { error } = await db.auth.signInWithPassword({
@@ -295,4 +313,3 @@ $("exportBtn").onclick=()=>{
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="SOC4_PDA_History.csv";a.click();URL.revokeObjectURL(a.href);
 };
 document.querySelectorAll(".nav").forEach(b=>{b.onclick=()=>{document.querySelectorAll(".nav").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));$("page-"+b.dataset.page).classList.remove("hidden");$("pageTitle").textContent=b.textContent;};});
-init();
