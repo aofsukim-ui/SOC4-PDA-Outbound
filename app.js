@@ -32,9 +32,17 @@ async function init() {
     $("loginForm").querySelector("button").disabled = true; return;
   }
   db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  db.auth.onAuthStateChange((_e, session) => session ? showApp(session.user) : showLogin());
-  const { data: { session } } = await db.auth.getSession();
-  if (session) await showApp(session.user); else showLogin();
+  // ห้ามเรียก Supabase query ภายใน onAuthStateChange โดยตรง
+  // เพราะอาจติด auth lock ทำให้หน้าค้างที่ "กำลังตรวจสอบข้อมูล..."
+  db.auth.onAuthStateChange((_event, session) => {
+    setTimeout(() => {
+      if (session) {
+        void showApp(session.user);
+      } else {
+        showLogin();
+      }
+    }, 0);
+  });
 }
 function showLogin() { $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden"); }
 function startClock() {
@@ -45,9 +53,26 @@ async function showApp(user) {
   startClock(); $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden"); $("userEmail").textContent = user.email || ""; await loadAll();
 }
 $("loginForm").addEventListener("submit", async e => {
-  e.preventDefault(); $("loginMessage").textContent = "กำลังตรวจสอบข้อมูล...";
-  const { error } = await db.auth.signInWithPassword({email:val("email"),password:val("password")});
-  $("loginMessage").textContent = error ? error.message : "เข้าสู่ระบบสำเร็จ กำลังโหลด...";
+  e.preventDefault();
+  const button = $("loginForm").querySelector('button[type="submit"]') || $("loginForm").querySelector("button");
+  if (button) button.disabled = true;
+  $("loginMessage").textContent = "กำลังตรวจสอบข้อมูล...";
+  try {
+    const { error } = await db.auth.signInWithPassword({
+      email: val("email"),
+      password: val("password")
+    });
+    if (error) {
+      $("loginMessage").textContent = error.message;
+    } else {
+      $("loginMessage").textContent = "เข้าสู่ระบบสำเร็จ กำลังโหลด...";
+    }
+  } catch (error) {
+    console.error("LOGIN ERROR:", error);
+    $("loginMessage").textContent = error?.message || "เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่";
+  } finally {
+    if (button) button.disabled = false;
+  }
 });
 $("logoutBtn").onclick = async () => { const {error}=await db.auth.signOut(); if(error) toast(error.message); };
 $("soundBtn").onclick = () => { soundOn=!soundOn; $("soundBtn").textContent=soundOn?"🔔":"🔕"; toast(soundOn?"เปิดเสียงแล้ว":"ปิดเสียงแล้ว"); };
