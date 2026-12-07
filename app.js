@@ -76,13 +76,35 @@ $("loginForm").addEventListener("submit", async e => {
 $("soundBtn").onclick=()=>{soundOn=!soundOn;$("soundBtn").textContent=soundOn?"🔔":"🔕";toast(soundOn?"เปิดเสียงแล้ว":"ปิดเสียงแล้ว")};
 
 async function loadAll(){
- try{
-  const results=await Promise.all(["departments","staff","pdas","transactions"].map(t=>db.from(t).select("*").order("created_at",{ascending:false})));
-  for(let i=0;i<results.length;i++)if(results[i].error)throw results[i].error;
-  [depts,staff,pdas,history]=results.map(r=>r.data||[]);
-  renderAll();
- }catch(e){toast("โหลดข้อมูลไม่สำเร็จ: "+e.message)}
+async function loadAll(){
+  try {
+    const results = await Promise.all(
+      ["departments","staff","pdas","transactions"].map(
+        t => db.from(t).select("*")
+      )
+    );
+
+    for(let i = 0; i < results.length; i++){
+      if(results[i].error) throw results[i].error;
+    }
+
+    [depts,staff,pdas,history] = results.map(r => r.data || []);
+
+    console.log("ผลการดึงข้อมูลจาก Supabase:", {
+      departments: depts.length,
+      staff: staff.length,
+      pdas: pdas.length,
+      transactions: history.length
+    });
+
+    renderAll();
+
+  } catch(e) {
+    console.error("LOAD ALL ERROR:", e);
+    toast("โหลดข้อมูลไม่สำเร็จ: " + e.message);
+  }
 }
+
 function renderAll(){renderDepartments();renderStats();renderStatus();renderPdaTable();renderStaffTable();renderHistory()}
 function renderDepartments(){const s=$("deptSelect"),old=s.value;s.innerHTML=depts.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");const requested=new URLSearchParams(location.search).get("dept");const target=depts.find(d=>d.name.toLowerCase()===(requested||"").toLowerCase());if(target)s.value=target.id;else if(old)s.value=old}
 function selectedDept(){return $("deptSelect").value}
