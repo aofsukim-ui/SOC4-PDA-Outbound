@@ -77,30 +77,29 @@ function renderStats() {
 
 
 function renderStatus() {
+
+function renderStatus() {
+  const dept = depts.find(d => d.id === selectedDept());
   const q = val("inventorySearch").toLowerCase();
 
-  const list = pdas.filter(p =>
-    p.department_id === selectedDept() &&
+  const all = pdas.filter(p => p.department_id === selectedDept());
+  const list = all.filter(p =>
     (p.pda_id + " " + (p.serial_number || "")).toLowerCase().includes(q)
   );
 
-  const inCabinet = pdas.filter(p =>
-    p.department_id === selectedDept() && p.status === "available"
-  ).length;
+  const available = all.filter(p => p.status === "available").length;
+  const checkedOut = all.filter(p => p.status === "checked_out").length;
+  const repair = all.filter(p => p.status === "repair").length;
 
-  const checkedOut = pdas.filter(p =>
-    p.department_id === selectedDept() && p.status === "checked_out"
-  ).length;
+  $("statusHeading").textContent =
+    `สถานะ PDA ในตู้นี้ (${dept?.name || "-"})`;
 
-  const repair = pdas.filter(p =>
-    p.department_id === selectedDept() && p.status === "repair"
-  ).length;
-
-  $("statusSummary").innerHTML =
-    `📦 ทั้งหมด ${list.length} เครื่อง
-     🟢 ว่าง ${inCabinet} เครื่อง
-     🔴 เบิกไป ${checkedOut} เครื่อง
-     🟠 ซ่อม ${repair} เครื่อง`;
+  $("statusSummary").innerHTML = `
+    <span>📦 ทั้งหมด ${all.length} เครื่อง</span>
+    <span class="sum-green">🟢 ว่าง ${available} เครื่อง</span>
+    <span class="sum-red">🔴 เบิกไป ${checkedOut} เครื่อง</span>
+    <span class="sum-orange">🟠 ซ่อม ${repair} เครื่อง</span>
+  `;
 
   $("statusGrid").innerHTML = list.map(p => {
     const cls = p.status === "checked_out"
@@ -109,28 +108,26 @@ function renderStatus() {
 
     const label = p.status === "checked_out"
       ? "ถูกเบิก"
-      : p.status === "repair" ? "ซ่อมบำรุง" : "พร้อมใช้งาน";
+      : p.status === "repair" ? "ซ่อมบำรุง" : "ว่างในตู้";
 
-    // ค้นหาประวัติการเบิกล่าสุดของ PDA เครื่องนี้
-    const lastCheckout = history
-      .filter(h => h.pda_id === p.pda_id && h.action === "checkout")
-      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+    const lastCheckout = history.find(h =>
+      h.pda_id === p.pda_id && h.action === "checkout"
+    );
 
-    let checkoutInfo = "";
+    const checkoutDate = lastCheckout
+      ? new Date(lastCheckout.created_at)
+      : null;
 
-    if (lastCheckout) {
-      const date = new Date(lastCheckout.created_at);
+    const dateText = checkoutDate
+      ? checkoutDate.toLocaleDateString("th-TH")
+      : "-";
 
-      checkoutInfo = `
-        <small>วันที่เบิก: ${date.toLocaleDateString("th-TH")}</small>
-        <small>เวลาเบิก: ${date.toLocaleTimeString("th-TH", {
+    const timeText = checkoutDate
+      ? checkoutDate.toLocaleTimeString("th-TH", {
           hour: "2-digit",
           minute: "2-digit"
-        })} น.</small>
-      `;
-    } else {
-      checkoutInfo = `<small>ยังไม่มีประวัติการเบิก</small>`;
-    }
+        }) + " น."
+      : "-";
 
     return `
       <div class="status-card ${cls}">
@@ -139,17 +136,23 @@ function renderStatus() {
             <span class="status-dot">●</span>
             <b>${esc(p.pda_id)}</b>
           </div>
-          <small>SN: ${esc(p.serial_number || "ไม่ระบุ Serial Number")}</small>
-          ${checkoutInfo}
-          ${p.status === "checked_out" && p.current_staff_id
-            ? `<small>ผู้เบิก: ${esc(p.current_staff_id)}</small>`
+
+          <small>SN: ${esc(p.serial_number || "-")} (PDA)</small>
+
+          <small>วันที่เบิกล่าสุด: ${dateText}</small>
+          <small>เวลาเบิกล่าสุด: ${timeText}</small>
+
+          ${p.current_staff_id
+            ? `<small>ผู้ถือครอง: ${esc(p.current_staff_id)}</small>`
             : ""}
         </div>
+
         <span class="status-badge">${label}</span>
       </div>
     `;
   }).join("") || '<p class="hint">ไม่พบข้อมูล PDA ในแผนกนี้</p>';
 }
+
 
 function statusText(s){return s==="available"?"อยู่ในตู้":s==="checked_out"?"ถูกเบิก":"ซ่อมบำรุง"}
 function renderPdaTable(){const q=val("pdaSearch").toLowerCase();$("pdaTable").innerHTML=pdas.filter(p=>p.pda_id.toLowerCase().includes(q)).map(p=>{const d=depts.find(x=>x.id===p.department_id);return `<tr><td><b>${esc(p.pda_id)}</b></td><td>${esc(d?.name||"-")}</td><td><span class="status-label ${p.status==="available"?"available":p.status==="checked_out"?"out":"repair"}">${statusText(p.status)}</span></td><td>${esc(p.current_staff_id||"-")}</td><td><div class="table-actions"><button class="outline small-btn" onclick="editPda('${p.id}')">แก้ไข</button><button class="outline small-btn danger" onclick="deletePda('${p.id}')">ลบ</button></div></td></tr>`}).join("")}
