@@ -114,3 +114,44 @@
   color: #c2410c !important;
   background: #ffedd5 !important;
 }
+
+/* ปรับตารางทะเบียน PDA */
+#page-inventory table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+#page-inventory th:nth-child(1),
+#page-inventory td:nth-child(1) {
+  width: 10%;
+}
+
+#page-inventory th:nth-child(2),
+#page-inventory td:nth-child(2) {
+  width: 40%;
+}
+
+#page-inventory th:nth-child(3),
+#page-inventory td:nth-child(3) {
+  width: 10%;
+}
+
+#page-inventory th:nth-child(4),
+#page-inventory td:nth-child(4) {
+  width: 10%;
+}
+
+#page-inventory th:nth-child(5),
+#page-inventory td:nth-child(5) {
+  width: 10%;
+}
+
+#page-inventory th:nth-child(6),
+#page-inventory td:nth-child(6) {
+  width: 20%;
+}
+
+#page-inventory td.serial-number {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
