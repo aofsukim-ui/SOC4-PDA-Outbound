@@ -1,7 +1,8 @@
 
-// ==========================================
 // SOC4 PDA Outbound - app.js
-// ==========================================
+// เพิ่มฟิลด์ Sub แบบ Dropdown
+// เอาคอลัมน์ผู้ถือครองออกจากทะเบียน PDA และหน้าสถานะ
+// แก้สีสถานะ: ว่างในตู้ = แดง / ถูกเบิก = เขียว / ซ่อม = ส้ม
 
 const SUPABASE_URL = "https://kftmttuddfsdzrqqqjhc.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_l2aHjebrm4GU-eIAF9eLUg_1eoWcHFF";
@@ -16,6 +17,7 @@ let pdas = [];
 let staff = [];
 let depts = [];
 let history = [];
+
 let soundOn = true;
 let scanner = null;
 let editContext = null;
@@ -27,7 +29,7 @@ const SUB_OPTIONS = [
 ];
 
 // ==========================================
-// ระบบแจ้งเตือน
+// แจ้งเตือน
 // ==========================================
 
 function toast(msg) {
@@ -45,9 +47,10 @@ function toast(msg) {
 
   clearTimeout(window.toastTimer);
 
-  window.toastTimer = setTimeout(() => {
-    t.classList.remove("show");
-  }, 2600);
+  window.toastTimer = setTimeout(
+    () => t.classList.remove("show"),
+    2600
+  );
 }
 
 function beep() {
@@ -93,12 +96,18 @@ async function init() {
 
   try {
     if (!configured) {
-      throw new Error("กรุณาตั้งค่า Supabase URL และ anon key");
+      throw new Error(
+        "กรุณาตั้งค่า Supabase URL และ anon key ในไฟล์ app.js ก่อนใช้งาน"
+      );
     }
 
-    if (!window.supabase ||
-        typeof window.supabase.createClient !== "function") {
-      throw new Error("โหลด Supabase ไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ");
+    if (
+      !window.supabase ||
+      typeof window.supabase.createClient !== "function"
+    ) {
+      throw new Error(
+        "โหลด Supabase ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตหรือ CDN แล้วรีเฟรชหน้าเว็บ"
+      );
     }
 
     db = window.supabase.createClient(
@@ -107,16 +116,15 @@ async function init() {
     );
 
     if (!db || !db.auth) {
-      throw new Error("สร้างการเชื่อมต่อ Supabase ไม่สำเร็จ");
+      throw new Error(
+        "สร้างการเชื่อมต่อ Supabase ไม่สำเร็จ กรุณาตรวจสอบ URL และ Publishable/Anon Key"
+      );
     }
 
     db.auth.onAuthStateChange((_event, session) => {
       setTimeout(() => {
-        if (session) {
-          void showApp(session.user);
-        } else {
-          showLogin();
-        }
+        if (session) void showApp(session.user);
+        else showLogin();
       }, 0);
     });
 
@@ -128,7 +136,8 @@ async function init() {
     console.error("SUPABASE INIT ERROR:", error);
 
     if (message) {
-      message.textContent = error?.message || "เริ่มต้นระบบไม่สำเร็จ";
+      message.textContent =
+        error?.message || "เริ่มต้นระบบไม่สำเร็จ";
     }
 
     if (form) {
@@ -147,6 +156,10 @@ function showLogin() {
   $("loginView").classList.remove("hidden");
   $("appView").classList.add("hidden");
 }
+
+// ==========================================
+// นาฬิกา
+// ==========================================
 
 function startClock() {
   const update = () => {
@@ -199,7 +212,7 @@ $("loginForm").addEventListener("submit", async e => {
 
   if (!db || !db.auth) {
     $("loginMessage").textContent =
-      "ระบบเชื่อมต่อ Supabase ยังไม่พร้อม กรุณารีเฟรชหน้าเว็บ";
+      "ระบบเชื่อมต่อ Supabase ยังไม่พร้อม กรุณารีเฟรชหน้าเว็บ หากยังพบปัญหาให้ตรวจสอบการโหลด CDN และค่า Supabase";
 
     if (button) button.disabled = false;
     return;
@@ -259,9 +272,7 @@ async function loadAll() {
     ];
 
     const results = await Promise.all(
-      tables.map(table =>
-        db.from(table).select("*")
-      )
+      tables.map(table => db.from(table).select("*"))
     );
 
     results.forEach((r, i) => {
@@ -306,11 +317,8 @@ function renderDepartments() {
     d.name.toLowerCase() === (requested || "").toLowerCase()
   );
 
-  if (target) {
-    s.value = target.id;
-  } else if (old) {
-    s.value = old;
-  }
+  if (target) s.value = target.id;
+  else if (old) s.value = old;
 }
 
 function selectedDept() {
@@ -336,7 +344,9 @@ function renderOverallSummary() {
   const uniqueStaff = new Map();
 
   staff.forEach(s => {
-    const id = String(s.staff_id || "").trim().toUpperCase();
+    const id = String(s.staff_id || "")
+      .trim()
+      .toUpperCase();
 
     if (id && !uniqueStaff.has(id)) {
       uniqueStaff.set(id, s);
@@ -359,26 +369,34 @@ function renderOverallSummary() {
   let sumRepair = 0;
 
   const deptRows = depts.map(d => {
-    const list = pdas.filter(p => p.department_id === d.id);
+    const list = pdas.filter(
+      p => p.department_id === d.id
+    );
 
-    const a = list.filter(p => p.status === "available").length;
-    const o = list.filter(p => p.status === "checked_out").length;
-    const r = list.filter(p => p.status === "repair").length;
+    const a = list.filter(
+      p => p.status === "available"
+    ).length;
+
+    const o = list.filter(
+      p => p.status === "checked_out"
+    ).length;
+
+    const r = list.filter(
+      p => p.status === "repair"
+    ).length;
 
     sumAll += list.length;
     sumAvailable += a;
     sumOut += o;
     sumRepair += r;
 
-    return `
-      <tr>
-        <td>${esc(d.name)}</td>
-        <td>${list.length}</td>
-        <td>${a}</td>
-        <td>${o}</td>
-        <td>${r}</td>
-      </tr>
-    `;
+    return `<tr>
+      <td>${esc(d.name)}</td>
+      <td>${list.length}</td>
+      <td>${a}</td>
+      <td>${o}</td>
+      <td>${r}</td>
+    </tr>`;
   });
 
   const deptBody = $("overallDeptPdaTable");
@@ -397,7 +415,8 @@ function renderOverallSummary() {
   const bySub = new Map();
 
   uniqueStaff.forEach(s => {
-    const sub = String(s.sub || "").trim() || "ไม่ระบุ Sub";
+    const sub =
+      String(s.sub || "").trim() || "ไม่ระบุ Sub";
 
     if (!bySub.has(sub)) {
       bySub.set(sub, new Set());
@@ -447,7 +466,7 @@ function renderStats() {
 }
 
 // ==========================================
-// วันที่และเวลาประเทศไทย
+// วันที่และเวลา
 // ==========================================
 
 function formatThaiDateTime(value, kind = "date") {
@@ -492,11 +511,11 @@ function formatUsageDuration(ms) {
 }
 
 // ==========================================
-// สถานะ PDA
-// เรียงรายการเบิก/คืนล่าสุดไว้ด้านบน
+// แสดงสถานะ PDA
+// ว่างในตู้ = สีแดง
 // ถูกเบิก = สีเขียว
-// อยู่ในตู้ = สีแดง
 // ซ่อมบำรุง = สีส้ม
+// เรียงรายการล่าสุดไว้ด้านบน
 // ==========================================
 
 function renderStatus() {
@@ -520,35 +539,24 @@ function renderStatus() {
 
       if (!Number.isFinite(time)) return;
 
-      const key = String(h.pda_id || "")
-        .trim()
-        .toUpperCase();
-
-      const oldTime = latestByPda.get(key) || 0;
+      const oldTime = latestByPda.get(h.pda_id) || 0;
 
       if (time > oldTime) {
-        latestByPda.set(key, time);
+        latestByPda.set(h.pda_id, time);
       }
     });
 
-  // เรียงจากรายการล่าสุดไปเก่าสุด
+  // เรียงรายการที่มีธุรกรรมล่าสุดไว้ด้านบน
   const list = all
     .filter(p =>
       (p.pda_id + " " + (p.serial_number || ""))
         .toLowerCase()
         .includes(q)
     )
-    .sort((a, b) => {
-      const timeA = latestByPda.get(
-        String(a.pda_id || "").trim().toUpperCase()
-      ) || 0;
-
-      const timeB = latestByPda.get(
-        String(b.pda_id || "").trim().toUpperCase()
-      ) || 0;
-
-      return timeB - timeA;
-    });
+    .sort((a, b) =>
+      (latestByPda.get(b.pda_id) || 0) -
+      (latestByPda.get(a.pda_id) || 0)
+    );
 
   const available = all.filter(
     p => p.status === "available"
@@ -569,18 +577,12 @@ function renderStatus() {
       `สถานะ PDA ในตู้นี้ (${dept?.name || "-"})`;
   }
 
-  // สีสรุปสถานะ
+  // สรุปจำนวนและสีสถานะ
   $("statusSummary").innerHTML = `
     <span>📦 ทั้งหมด ${all.length} เครื่อง</span>
-    <span style="color:#dc3545">
-      🔴 ว่าง ${available} เครื่อง
-    </span>
-    <span style="color:#198754">
-      🟢 เบิกไป ${checkedOut} เครื่อง
-    </span>
-    <span style="color:#e99a32">
-      🟠 ซ่อม ${repair} เครื่อง
-    </span>
+    <span class="sum-red">🔴 ว่าง ${available} เครื่อง</span>
+    <span class="sum-green">🟢 เบิกไป ${checkedOut} เครื่อง</span>
+    <span class="sum-orange">🟠 ซ่อม ${repair} เครื่อง</span>
   `;
 
   const now = Date.now();
@@ -588,41 +590,28 @@ function renderStatus() {
   $("statusGrid").innerHTML = list.map(p => {
 
     // กำหนดสีจากสถานะจริงโดยตรง
-    const statusColors = p.status === "checked_out"
+    const colors = p.status === "checked_out"
       ? {
-          background: "#effcf3",
+          bg: "#effcf3",
           border: "#198754",
-          text: "#198754"
+          text: "#198754",
+          cls: "available"
         }
       : p.status === "repair"
         ? {
-            background: "#fff8ed",
+            bg: "#fff8ed",
             border: "#e99a32",
-            text: "#b76b0b"
+            text: "#b76b0b",
+            cls: "repair"
           }
         : {
-            background: "#fff1f2",
+            bg: "#fff1f2",
             border: "#dc3545",
-            text: "#dc3545"
+            text: "#dc3545",
+            cls: "out"
           };
 
-    const cls = p.status === "checked_out"
-      ? "out"
-      : p.status === "repair"
-        ? "repair"
-        : "available";
-
-    // ใช้ Inline Style เพื่อไม่ให้ CSS เดิมทับสี
-    const cardStyle =
-      `background:${statusColors.background};` +
-      `border-left:4px solid ${statusColors.border};`;
-
-    const dotStyle =
-      `color:${statusColors.border};`;
-
-    const badgeStyle =
-      `color:${statusColors.text};` +
-      `background:${statusColors.background};`;
+    const cls = colors.cls;
 
     const label = p.status === "checked_out"
       ? "ถูกเบิก"
@@ -673,14 +662,17 @@ function renderStatus() {
     return `
       <div
         class="status-card ${cls}"
-        style="${cardStyle}"
+        style="
+          background:${colors.bg} !important;
+          border-left:4px solid ${colors.border} !important;
+        "
       >
         <div class="status-card-main">
 
           <div class="status-name">
             <span
               class="status-dot"
-              style="${dotStyle}"
+              style="color:${colors.border} !important;"
             >●</span>
 
             <b>${esc(p.pda_id)}</b>
@@ -741,7 +733,10 @@ function renderStatus() {
 
         <span
           class="status-badge"
-          style="${badgeStyle}"
+          style="
+            color:${colors.text} !important;
+            background:${colors.bg} !important;
+          "
         >${label}</span>
       </div>
     `;
@@ -750,7 +745,7 @@ function renderStatus() {
 }
 
 // ==========================================
-// แปลงสถานะเป็นข้อความ
+// ข้อความสถานะ
 // ==========================================
 
 function statusText(s) {
@@ -793,16 +788,13 @@ function renderPdaTable() {
           </td>
 
           <td>${esc(p.owner || "-")}</td>
-
           <td>${esc(d?.name || "-")}</td>
 
           <td>
             <span class="status-label ${
-              p.status === "available"
-                ? "available"
-                : p.status === "checked_out"
-                  ? "out"
-                  : "repair"
+              p.status === "available" ? "out" :
+              p.status === "checked_out" ? "available" :
+              "repair"
             }">${statusText(p.status)}</span>
           </td>
 
@@ -837,7 +829,9 @@ function renderStaffTable() {
         (s.staff_id || "") + " " +
         (s.full_name || "") + " " +
         (s.sub || "")
-      ).toLowerCase().includes(q)
+      )
+        .toLowerCase()
+        .includes(q)
     )
     .map(s => `
       <tr>
@@ -878,7 +872,9 @@ function renderHistory() {
 
   $("historyTable").innerHTML = history
     .filter(h =>
-      (h.pda_id + " " + h.staff_id).toLowerCase().includes(q)
+      (h.pda_id + " " + h.staff_id)
+        .toLowerCase()
+        .includes(q)
     )
     .map(h => `
       <tr>
@@ -953,7 +949,9 @@ $("checkinMode").onclick = () => setMode("checkin");
 // ==========================================
 
 function findPdaByCode(code) {
-  const key = String(code || "").trim().toUpperCase();
+  const key = String(code || "")
+    .trim()
+    .toUpperCase();
 
   if (!key) {
     return { pda: null, ambiguous: false };
@@ -989,9 +987,9 @@ function renderQueue() {
 
   $("queueList").innerHTML = queue.length
     ? queue.map((id, i) => {
-        const p = pdas.find(
-          x => String(x.pda_id).toLowerCase() ===
-               String(id).toLowerCase()
+        const p = pdas.find(x =>
+          String(x.pda_id).toLowerCase() ===
+          String(id).toLowerCase()
         );
 
         return `
@@ -999,7 +997,9 @@ function renderQueue() {
             <span>
               ${i + 1}.
               <b>${esc(p?.pda_id || id)}</b>
-              <small>SN: ${esc(p?.serial_number || "-")}</small>
+              <small>
+                SN: ${esc(p?.serial_number || "-")}
+              </small>
             </span>
 
             <button
@@ -1123,7 +1123,7 @@ $("submitTxnBtn").onclick = async () => {
   const actor =
     (await db.auth.getUser()).data.user?.email || "";
 
-  // ตรวจสอบเครื่องก่อนบันทึก
+  // ตรวจสอบสถานะก่อนบันทึก
   for (const id of queue) {
     const p = pdas.find(x =>
       x.pda_id.toLowerCase() === id.toLowerCase() &&
@@ -1289,7 +1289,9 @@ $("newPdaBtn").onclick = () =>
 window.editPda = id => {
   const p = pdas.find(x => x.id === id);
 
-  if (!p) return toast("ไม่พบข้อมูล PDA");
+  if (!p) {
+    return toast("ไม่พบข้อมูล PDA");
+  }
 
   openDialog("แก้ไข PDA", `
     <label>PDA ID
@@ -1351,7 +1353,9 @@ window.deletePda = async id => {
     .delete()
     .eq("id", id);
 
-  if (error) return toast(error.message);
+  if (error) {
+    return toast(error.message);
+  }
 
   await loadAll();
 
@@ -1359,7 +1363,7 @@ window.deletePda = async id => {
 };
 
 // ==========================================
-// เพิ่มพนักงาน
+// เพิ่มพนักงาน พร้อม Dropdown Sub
 // ==========================================
 
 $("newStaffBtn").onclick = () =>
@@ -1388,7 +1392,9 @@ $("newStaffBtn").onclick = () =>
 window.editStaff = id => {
   const s = staff.find(x => x.id === id);
 
-  if (!s) return toast("ไม่พบข้อมูลพนักงาน");
+  if (!s) {
+    return toast("ไม่พบข้อมูลพนักงาน");
+  }
 
   openDialog("แก้ไขพนักงาน", `
     <label>Staff ID
@@ -1429,7 +1435,9 @@ window.deleteStaff = async id => {
     .delete()
     .eq("id", id);
 
-  if (error) return toast(error.message);
+  if (error) {
+    return toast(error.message);
+  }
 
   await loadAll();
 
@@ -1451,7 +1459,8 @@ $("editForm").onsubmit = async e => {
     editContext.type === "pda" ? "pdas" : "staff";
 
   const result = editContext.id
-    ? await db.from(table)
+    ? await db
+        .from(table)
         .update(data)
         .eq("id", editContext.id)
     : await db.from(table).insert(data);
@@ -1469,7 +1478,7 @@ $("editForm").onsubmit = async e => {
 };
 
 // ==========================================
-// กล้องสแกน
+// กล้องสแกน PDA
 // ==========================================
 
 $("cameraBtn").onclick = async () => {
@@ -1480,6 +1489,7 @@ $("cameraBtn").onclick = async () => {
     scanner = null;
 
     $("reader").classList.add("hidden");
+
     $("cameraBtn").textContent = "▣ เปิดกล้องสแกน";
 
     return;
@@ -1514,6 +1524,7 @@ $("cameraBtn").onclick = async () => {
         scanner = null;
 
         $("reader").classList.add("hidden");
+
         $("cameraBtn").textContent = "▣ เปิดกล้องสแกน";
 
         $("addPdaBtn").click();
@@ -1530,7 +1541,7 @@ $("cameraBtn").onclick = async () => {
 };
 
 // ==========================================
-// ส่งออกประวัติ Excel/CSV
+// ส่งออกประวัติ
 // ==========================================
 
 $("exportBtn").onclick = () => {
@@ -1549,9 +1560,7 @@ $("exportBtn").onclick = () => {
       h.action === "checkout" ? "เบิกออก" : "คืนเข้าตู้",
       h.pda_id,
       h.staff_id,
-      depts.find(d =>
-        d.id === h.department_id
-      )?.name || "",
+      depts.find(d => d.id === h.department_id)?.name || "",
       h.actor_email || ""
     ])
   ];
@@ -1583,7 +1592,6 @@ $("exportBtn").onclick = () => {
 
 document.querySelectorAll(".nav").forEach(b => {
   b.onclick = () => {
-
     document.querySelectorAll(".nav").forEach(x =>
       x.classList.remove("active")
     );
