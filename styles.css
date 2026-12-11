@@ -215,3 +215,53 @@
     background: #fff8ed !important;
     border-left: 4px solid #e99a32 !important;
 }
+
+/* =====================================
+   SOC4 PDA STATUS COLORS
+   ===================================== */
+
+/* คำอธิบายสถานะ */
+.legend .available-dot {
+    color: #dc3545 !important;
+}
+
+.legend .out-dot {
+    color: #198754 !important;
+}
+
+.legend .repair-dot {
+    color: #d97706 !important;
+}
+
+/* อยู่ในตู้ - สีแดง */
+.status-card.available {
+    background: #fff1f2 !important;
+    border-left: 4px solid #dc3545 !important;
+}
+
+.status-card.available .status-badge {
+    background: #ffe4e6 !important;
+    color: #dc3545 !important;
+}
+
+/* ถูกเบิก - สีเขียว */
+.status-card.out {
+    background: #effcf3 !important;
+    border-left: 4px solid #198754 !important;
+}
+
+.status-card.out .status-badge {
+    background: #dcfce7 !important;
+    color: #198754 !important;
+}
+
+/* ซ่อม - สีส้ม */
+.status-card.repair {
+    background: #fff7ed !important;
+    border-left: 4px solid #d97706 !important;
+}
+
+.status-card.repair .status-badge {
+    background: #ffedd5 !important;
+    color: #d97706 !important;
+}
