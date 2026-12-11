@@ -1,18 +1,21 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="th">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <title>SOC4 PDA Outbound</title>
 
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="./styles.css">
 
+  <!-- Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- QR Scanner -->
   <script src="https://unpkg.com/html5-qrcode"></script>
 
-  <style id="pda-registry-column-alignment">
+  <style>
     #page-inventory table {
       width: 100%;
       table-layout: fixed;
@@ -39,6 +42,16 @@
     #page-inventory th,
     #page-inventory td {
       vertical-align: middle;
+      overflow-wrap: anywhere;
+    }
+
+    #loginForm button[type="submit"] {
+      cursor: pointer;
+    }
+
+    #loginForm button[type="submit"]:disabled {
+      opacity: .6;
+      cursor: wait;
     }
   </style>
 </head>
@@ -47,34 +60,49 @@
 
   <!-- LOGIN -->
   <div id="loginView" class="login-wrap">
+
     <form id="loginForm" class="login-card">
 
       <div class="brand-mark">S4</div>
 
       <h1>SOC4 PDA Outbound</h1>
+
       <p>ระบบจัดการเบิก-คืนเครื่อง PDA</p>
 
       <label>
         อีเมล
-        <input id="email" type="email"
-          required placeholder="name@example.com">
+        <input
+          id="email"
+          name="email"
+          type="email"
+          autocomplete="username"
+          required
+          placeholder="name@example.com">
       </label>
 
       <label>
         รหัสผ่าน
-        <input id="password" type="password"
-          required placeholder="รหัสผ่าน">
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          required
+          placeholder="รหัสผ่าน">
       </label>
 
-      <button class="primary wide">
+      <button
+        type="submit"
+        class="primary wide">
         เข้าสู่ระบบ
       </button>
 
       <small id="loginMessage">
-        ต้องสร้างผู้ใช้ใน Supabase ก่อนใช้งาน
+        กำลังเตรียมระบบ...
       </small>
 
     </form>
+
   </div>
 
 
@@ -85,15 +113,18 @@
     <aside class="sidebar">
 
       <div class="brand">
+
         <div class="brand-mark">S4</div>
 
         <div>
           <b>SOC4 PDA</b>
           <small>OUTBOUND MANAGEMENT</small>
         </div>
+
       </div>
 
       <nav>
+
         <button class="nav"
           data-page="summary">
           สรุปรวมทั้งหมด
@@ -118,15 +149,20 @@
           data-page="history">
           ประวัติรายการ
         </button>
+
       </nav>
 
       <div class="side-bottom">
+
         <span id="userEmail"></span>
 
-        <button id="logoutBtn"
+        <button
+          id="logoutBtn"
+          type="button"
           class="outline wide">
           ออกจากระบบ
         </button>
+
       </div>
 
     </aside>
@@ -143,22 +179,26 @@
         </div>
 
         <div class="top-actions">
+
           <span class="online-dot">● ออนไลน์</span>
 
           <span id="currentDateTime"
             class="current-datetime"></span>
 
-          <button id="soundBtn"
+          <button
+            id="soundBtn"
+            type="button"
             class="icon-btn"
             title="เปิด/ปิดเสียง">
             🔔
           </button>
+
         </div>
 
       </header>
 
 
-      <!-- PAGE: CHECKOUT / CHECKIN -->
+      <!-- PAGE: WORK -->
       <section id="page-work" class="page">
 
         <div class="dept-row">
@@ -215,12 +255,16 @@
             <!-- MODE -->
             <div class="mode-switch">
 
-              <button id="checkoutMode"
+              <button
+                id="checkoutMode"
+                type="button"
                 class="mode selected">
                 เบิกออก
               </button>
 
-              <button id="checkinMode"
+              <button
+                id="checkinMode"
+                type="button"
                 class="mode">
                 คืนเข้าตู้
               </button>
@@ -232,13 +276,14 @@
             <label>
               Staff ID
 
-              <input id="staffId"
+              <input
+                id="staffId"
                 autocomplete="off"
                 placeholder="สแกนรหัสพนักงาน">
             </label>
 
 
-            <!-- PDA NAME / SERIAL NUMBER -->
+            <!-- PDA NAME / SN -->
             <label>
               PDA ชื่อ / SN
 
@@ -249,7 +294,9 @@
                   autocomplete="off"
                   placeholder="สแกน PDA ชื่อ หรือ Serial Number (SN)">
 
-                <button id="addPdaBtn"
+                <button
+                  id="addPdaBtn"
+                  type="button"
                   class="primary">
                   เพิ่ม
                 </button>
@@ -258,15 +305,19 @@
             </label>
 
 
-            <!-- SCANNER BUTTONS -->
+            <!-- SCANNER -->
             <div class="scan-actions">
 
-              <button id="cameraBtn"
+              <button
+                id="cameraBtn"
+                type="button"
                 class="outline">
                 ▣ เปิดกล้องสแกน
               </button>
 
-              <button id="clearQueueBtn"
+              <button
+                id="clearQueueBtn"
+                type="button"
                 class="outline">
                 ล้างรายการ
               </button>
@@ -275,7 +326,8 @@
 
 
             <!-- CAMERA -->
-            <div id="reader"
+            <div
+              id="reader"
               class="reader hidden">
             </div>
 
@@ -291,14 +343,17 @@
 
             </div>
 
-            <div id="queueList"
+            <div
+              id="queueList"
               class="queue-list empty">
               ยังไม่มีรายการ
             </div>
 
 
             <!-- SUBMIT -->
-            <button id="submitTxnBtn"
+            <button
+              id="submitTxnBtn"
+              type="button"
               class="primary wide">
               ยืนยันเบิกออก
             </button>
@@ -319,7 +374,8 @@
                 สถานะ PDA ในตู้
               </h3>
 
-              <input id="inventorySearch"
+              <input
+                id="inventorySearch"
                 class="search"
                 placeholder="ค้นหา PDA...">
 
@@ -343,11 +399,13 @@
             </div>
 
 
-            <div id="statusSummary"
+            <div
+              id="statusSummary"
               class="status-summary">
             </div>
 
-            <div id="statusGrid"
+            <div
+              id="statusGrid"
               class="status-grid">
             </div>
 
@@ -359,7 +417,8 @@
 
 
       <!-- PAGE: SUMMARY -->
-      <section id="page-summary"
+      <section
+        id="page-summary"
         class="page hidden">
 
         <div class="stats">
@@ -437,16 +496,20 @@
 
 
       <!-- PAGE: PDA REGISTRY -->
-      <section id="page-inventory"
+      <section
+        id="page-inventory"
         class="page hidden">
 
         <div class="toolbar">
 
-          <input id="pdaSearch"
+          <input
+            id="pdaSearch"
             class="search"
             placeholder="ค้นหา PDA ชื่อ / SN / เจ้าของเครื่อง">
 
-          <button id="newPdaBtn"
+          <button
+            id="newPdaBtn"
+            type="button"
             class="primary">
             + เพิ่ม PDA
           </button>
@@ -479,16 +542,20 @@
 
 
       <!-- PAGE: STAFF -->
-      <section id="page-staff"
+      <section
+        id="page-staff"
         class="page hidden">
 
         <div class="toolbar">
 
-          <input id="staffSearch"
+          <input
+            id="staffSearch"
             class="search"
             placeholder="ค้นหา Staff ID / ชื่อ / Sub">
 
-          <button id="newStaffBtn"
+          <button
+            id="newStaffBtn"
+            type="button"
             class="primary">
             + เพิ่มพนักงาน
           </button>
@@ -520,16 +587,20 @@
 
 
       <!-- PAGE: HISTORY -->
-      <section id="page-history"
+      <section
+        id="page-history"
         class="page hidden">
 
         <div class="toolbar">
 
-          <input id="historySearch"
+          <input
+            id="historySearch"
             class="search"
             placeholder="ค้นหา PDA / Staff ID">
 
-          <button id="exportBtn"
+          <button
+            id="exportBtn"
+            type="button"
             class="outline">
             ดาวน์โหลด CSV / Excel
           </button>
@@ -576,7 +647,8 @@
           เพิ่มข้อมูล
         </h3>
 
-        <button type="button"
+        <button
+          type="button"
           class="icon-btn"
           onclick="document.getElementById('editDialog').close()">
           ✕
@@ -590,13 +662,15 @@
 
       <div class="dialog-actions">
 
-        <button type="button"
+        <button
+          type="button"
           class="outline"
           onclick="document.getElementById('editDialog').close()">
           ยกเลิก
         </button>
 
-        <button type="submit"
+        <button
+          type="submit"
           id="saveDialogBtn"
           class="primary">
           บันทึก
@@ -610,7 +684,7 @@
 
 
   <!-- APP JAVASCRIPT -->
-  <script src="./app.js?v=2"></script>
+  <script src="./app.js?v=20261211-fixed"></script>
 
 </body>
 </html>
