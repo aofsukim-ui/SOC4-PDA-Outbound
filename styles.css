@@ -155,3 +155,27 @@
   overflow-wrap: anywhere;
   word-break: break-word;
 }
+
+/* ปุ่มคืนเข้าตู้: สีแดง */
+#checkinMode.selected {
+    background: #dc3545 !important;
+    color: #ffffff !important;
+    box-shadow: 0 3px 8px #dc354544;
+}
+
+/* ปุ่มยืนยันเบิก/คืน: สีเขียว */
+#submitTxnBtn {
+    background: #198754 !important;
+    color: #ffffff !important;
+    border: none;
+}
+
+#submitTxnBtn:hover {
+    background: #146c43 !important;
+}
+
+/* เอฟเฟกต์เมื่อกดปุ่ม */
+#checkinMode.selected,
+#submitTxnBtn {
+    transition: background 0.2s ease, box-shadow 0.2s ease;
+}
