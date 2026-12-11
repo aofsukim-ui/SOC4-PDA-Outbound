@@ -179,3 +179,39 @@
 #submitTxnBtn {
     transition: background 0.2s ease, box-shadow 0.2s ease;
 }
+
+/* สลับสีสถานะ PDA */
+
+/* ถูกเบิก = สีเขียว */
+.status-card.out {
+    background: #effcf3 !important;
+    border-left: 4px solid #198754 !important;
+}
+
+.status-card.out .status-dot {
+    color: #198754 !important;
+}
+
+.status-card.out .status-badge {
+    color: #198754 !important;
+}
+
+/* อยู่ในตู้ = สีแดง */
+.status-card.available {
+    background: #fff1f2 !important;
+    border-left: 4px solid #dc3545 !important;
+}
+
+.status-card.available .status-dot {
+    color: #dc3545 !important;
+}
+
+.status-card.available .status-badge {
+    color: #dc3545 !important;
+}
+
+/* ซ่อมบำรุง = สีส้ม */
+.status-card.repair {
+    background: #fff8ed !important;
+    border-left: 4px solid #e99a32 !important;
+}
