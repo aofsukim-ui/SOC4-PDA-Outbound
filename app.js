@@ -1,4 +1,8 @@
 
+// =====================================================
+// MAIN CHECKOUT / CHECKIN
+// =====================================================
+
 $("submitTxnBtn").onclick = async () => {
 
   const sid = val("staffId");
@@ -17,11 +21,11 @@ $("submitTxnBtn").onclick = async () => {
   }
 
   // ค้นหา Staff ID
-  // หากไม่พบในระบบก็ยังอนุญาตให้ทำรายการ
+  // หากไม่พบในระบบ อนุญาตให้ทำรายการได้
   const person = findStaff(sid);
 
-  // ตรวจสอบแผนกเฉพาะตอนเบิกออก
-  // ตอนคืนไม่บังคับแผนกของ Ops
+  // ตรวจสอบแผนกเฉพาะตอนเบิก
+  // ตอนคืนไม่บังคับว่า Ops ต้องตรงกับผู้เบิก
   if (
     mode === "checkout" &&
     person &&
@@ -31,7 +35,7 @@ $("submitTxnBtn").onclick = async () => {
   }
 
   // ใช้ Staff ID จากทะเบียนถ้าพบ
-  // ถ้าไม่พบ ใช้ Staff ID ที่สแกน
+  // หากไม่พบ ใช้ Staff ID ที่สแกน
   const transactionStaffId = person
     ? person.staff_id
     : sid.trim();
@@ -41,7 +45,7 @@ $("submitTxnBtn").onclick = async () => {
     const userResult = await db.auth.getUser();
     const actor = userResult.data?.user?.email || "";
 
-    // ตรวจสอบ PDA ก่อนบันทึก
+    // ตรวจสอบ PDA ทุกเครื่องก่อนบันทึก
     for (const id of queue) {
 
       const p = pdas.find(x =>
@@ -53,7 +57,7 @@ $("submitTxnBtn").onclick = async () => {
         return toast("ไม่พบ PDA " + id + " ในแผนกนี้");
       }
 
-      // เบิกได้ทันที แม้ถูก Ops คนอื่นเบิกอยู่
+      // เบิกได้ทั้งเครื่องว่างและเครื่องที่มี Ops ถืออยู่
       // แต่ห้ามเบิกเครื่องที่กำลังซ่อม
       if (
         mode === "checkout" &&
@@ -64,7 +68,7 @@ $("submitTxnBtn").onclick = async () => {
         );
       }
 
-      // คืนได้โดยไม่ต้องตรวจสอบ Staff ID ผู้เบิกเดิม
+      // คืนได้ทันที ไม่ตรวจสอบ Staff ID ผู้เบิกเดิม
       if (
         mode === "checkin" &&
         p.status !== "checked_out"
